@@ -1,0 +1,22 @@
+# Testwerkzeug (nicht Teil von MIDI Studio): nimmt die Windows-Ausgabe per WASAPI-Loopback
+# auf und spielt Testtöne direkt auf einem MIDI-Ausgang. Auswertung mit voltest.py.
+#   looprec rec <aus.wav> <sekunden>
+#   looprec note <port-teil> <kanal> <programm> <taste> <anschlag> <sekunden>
+#   looprec lat <port-teil> <durchgänge> <aus.wav>   (Verzögerung eines MIDI-Ausgangs, hörbar)
+#   Feiner auswerten: python -E -P latfine.py <aus.wav>
+# Bauen in der VS-Entwicklerumgebung: cargo build --release --offline
+[package]
+name = "looprec"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+cpal = "0.15"
+hound = "3.5"
+midir = "0.10"
+
+[profile.release]
+opt-level = 2
+
+# Eigenständig, nicht Teil des MIDI-Studio-Pakets
+[workspace]

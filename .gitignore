@@ -1,0 +1,21 @@
+# Build-Ausgaben (gebaut wird nach ..\shared-target, siehe .cargo\config.toml)
+/target
+/dist
+/tools/looprec/target
+__pycache__/
+# Visual-C++-Runtime: nicht unter der Projektlizenz; holt tools\get_vcruntime.ps1
+/vendor/vcruntime/
+# Release-Ordner: im Repository nur die Release-Notizen; Dateien und PUBLISH.md bleiben lokal
+/release/PUBLISH.md
+/release/*/*
+!/release/*/RELEASE_NOTES.md
+
+# Interne Dateien (Pläne, Notizen, Einstellungen von Werkzeugen): bleiben lokal
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.claude/
+PLAN.md
+PUBLISH.md
+NOTIZEN*.md
+TODO*.md

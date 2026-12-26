@@ -1,0 +1,378 @@
+MIDI Studio 1.1
+===============
+
+Barrierefreier MIDI-Player und Instrument für Windows mit eigenem SoundFont-Synthesizer.
+Alle Bedienelemente sind normale Windows-Steuerelemente mit Beschriftung und Zugriffstaste;
+Zustandsänderungen werden dem Screenreader angesagt. Die vollständige Tastenliste steht im
+Programm unter Hilfe, Tastenkürzel (F1).
+
+Installation
+------------
+MidiStudio-Setup-1.1.1.exe führt durch die Einrichtung: Sprache, Lizenz, Art der
+Installation, Zielordner mit Optionen. Alle Seiten bestehen aus normalen Windows-
+Steuerelementen in beschrifteten Gruppen; der Fokus steht auf jeder Seite im ersten Feld,
+Weiter ist Alt+W, Zurück Alt+Z.
+- Normal installieren (empfohlen): nach %LOCALAPPDATA%\Programs\MIDI Studio, ohne
+  Administratorrechte; mit Eintrag im Startmenü, auf Wunsch mit Desktop-Verknüpfung und mit
+  MIDI Studio als Standardprogramm für MIDI-Dateien. Entfernen über Einstellungen, Apps (oder
+  Uninstall.exe im Programmordner); die Deinstallation fragt, ob auch die Einstellungen
+  gelöscht werden sollen. SoundFonts und MIDI-Dateien bleiben immer erhalten.
+- Portabel: alles in einem Ordner (auch auf einem USB-Stick), nichts wird in Windows
+  eingetragen; zum Entfernen löschst du einfach den Ordner.
+Ein Zielordner, der Administratorrechte braucht (etwa C:\Programme), geht auch; Windows fragt
+dann um Bestätigung. Das Setup braucht keine installierte Visual-C++-Runtime.
+Für Administratoren: MidiStudio-Setup-1.1.1.exe --silent [--mode install|portable]
+[--dir Ordner] [--lang de|en] [--desktop 0|1] [--start-menu 0|1] [--assoc 0|1];
+Uninstall.exe --silent [--remove-settings].
+
+Erste Schritte
+--------------
+1. SoundFonts einrichten: Datei, SoundFonts verwalten (Strg+Umschalt+K).
+   SF2, SF3 und SFZ werden unterstützt, höchstens 50 Stück. Sie werden von oben nach unten
+   geladen; eine weiter unten stehende SoundFont überschreibt gleiche Instrumente der
+   darüberliegenden (zum Beispiel oben eine GM- oder XG-SoundFont, darunter ein besseres Saxophon).
+   Listen von VirtualMIDISynth (.vmssf) lassen sich importieren und exportieren; ist
+   VirtualMIDISynth installiert, bietet MIDI Studio beim ersten Start die Übernahme an.
+   „Vorladen in den RAM“ liest eine SoundFont ganz in den Arbeitsspeicher, sonst wird sie
+   nach Bedarf direkt von der Platte gelesen. Ohne Vorladen behält MIDI Studio von jedem
+   Sample (SF2 und SFZ) nur den Anfang (eine knappe Fünftelsekunde) im Speicher; den Rest
+   lädt es beim Anschlag im Hintergrund, während der Ton schon klingt, und zwar nur so weit,
+   wie die Töne gerade kommen (ein kurzer Ton aus einem langen Klaviersample belegt nur
+   dessen Anfang). Was nicht mehr erklingt, gibt es nach etwa 20 Sekunden wieder frei, auf
+   Vorrat höchstens etwa 512 MB; nichts bleibt für die ganze Dauer eines Lieds liegen. Spielt
+   der Player oder das Instrument über einen MIDI-Ausgang (etwa VirtualMIDISynth), lädt der
+   eingebaute Synthesizer dafür nichts. Vorladen lohnt
+   sich bei großen, gepackten Bibliotheken (FLAC, OGG) selten: Entpackt brauchen sie ein
+   Mehrfaches ihrer Dateigröße, ein Klavier mit 2,4 GB FLAC-Dateien zum Beispiel rund 9 GB.
+2. MIDI-Dateien öffnen (Strg+O) oder ins Fenster ziehen. Unterstützt: MID, MIDI, KAR, RMI, SMF
+   sowie MUS (Doom) und XMI (Miles).
+
+Reiter „MIDI-Player“ (Strg+1)
+-----------------------------
+Aufgebaut wie der MOD Player: Knöpfe für Vorherige, Abspielen, Stopp und Nächste, Position,
+Lautstärke, Tempo, Transponieren, darunter Suchfeld und Wiedergabeliste (ein Baum mit Ordnern;
+jeder Titel nennt Datei, Titel, Dauer, Art und Zustand) und rechts Info und Liedtext.
+Die Tastenkürzel sind wie in anderen Playern: Strg+P Abspielen/Pause (in der Liste auch
+Leertaste), Strg+S Stopp, Strg+F/Strg+B nächste/vorherige Datei, Strg+T Wiederholen,
+Strg+H zufällige Reihenfolge, Strg+E Suchen, Strg+L Liste, Strg+J aktuelle Datei zeigen.
+Medientasten funktionieren, solange das Fenster aktiv ist. Alle Kürzel: F1.
+A-B-Schleife (Wiedergabe-Menü): Strg+Umschalt+1 setzt Punkt A, Strg+Umschalt+2 Punkt B an der
+aktuellen Stelle; danach springt die Wiedergabe immer wieder von B zurück zu A, bis Strg+Umschalt+3
+die Schleife aufhebt. Beim nächsten Lied ist sie wieder weg.
+Wiedergabeliste als Baum: Ordner und ZIP-Archive sind Knoten mit der Zahl ihrer Titel, die Titel
+hängen darunter. NVDA sagt Ebene, auf- oder zugeklappt und „x von y“ an. Jeder hinzugefügte Ordner
+und jedes ZIP-Archiv ist ein eigener Knoten ganz oben („Midis, 57 Titel“), auch wenn es nur einer
+ist; einzeln hinzugefügte Dateien stehen direkt ganz oben. Knoten heißen nur wie ihr Ordner, nie
+wie der ganze Pfad; zwei gleichnamige auf derselben Ebene bekommen den Ordner darüber in Klammern
+(„Midis (Musik)“, „Midis (Desktop)“). Ein Unterordner, der nur einen weiteren Ordner enthält, wird
+mit diesem zusammengefasst und heißt wie der innere. Wer lieber volle Pfade sieht, schaltet sie
+im Menü Ansicht ein („Volle Ordnerpfade im Baum anzeigen“, auch unter Einstellungen,
+Darstellung); der Baum ändert sich sofort. Pfeil rechts und links klappen auf und zu, die Eingabetaste auf einem Ordner
+spielt seinen ersten Titel. Gespielt wird in der Reihenfolge des Baums; neue Titel kommen in ihren
+Ordner. Während einer Suche ist alles aufgeklappt, danach wieder wie vorher. Entf entfernt den
+ausgewählten Titel aus der Liste, auf einem Ordner nach Rückfrage alle Titel darin (die Dateien
+selbst bleiben).
+Sortieren: Im Kontextmenü der Liste (Kontextmenütaste oder Umschalt+F10) steht „Sortieren“ mit
+Name, Titel aus der Datei, Datum, Dauer, Größe und Format, dazu Aufsteigend und Absteigend. Jeder
+Eintrag sortiert sofort den gewählten Ordner samt Unterordnern, bei einem Titel seinen Ordner;
+„Ganze Liste sortieren“ nimmt alles. Ordner stehen dabei vor den Titeln, Zahlen zählen nach ihrem
+Wert („Lied 2“ vor „Lied 10“), Unbekanntes (etwa eine noch nicht ermittelte Dauer) kommt ans Ende.
+Ein Ordner zählt beim Datum mit seinem neuesten Titel, bei Dauer und Größe mit der Summe. Die
+Auswahl bleibt auf ihrem Eintrag, NVDA sagt an, wie sortiert wurde, und die Reihenfolge wird
+gespeichert; die Dateien selbst ändern sich nicht. Dateien, die es
+gerade nicht gibt (USB-Stick nicht eingesteckt, Liste von einem anderen Computer), werden nur
+ausgeblendet und bleiben gespeichert; F5 (Datei-Menü: Wiedergabeliste aktualisieren) prüft neu
+und zeigt wieder an, was zurück ist. Im Datei-Menü lässt sich die Liste exportieren und
+importieren (M3U8, auch M3U anderer Player); der Export enthält immer alle Einträge, auch die
+ausgeblendeten. Eine Wiedergabeliste, die du ins Fenster ziehst, wird ebenso importiert.
+ZIP-Archive: Öffnest oder ziehst du eine ZIP-Datei (oder einen Ordner mit ZIP-Dateien), kommen alle
+MIDI-Dateien darin in die Liste, auch aus Unterordnern. Sie spielen direkt aus dem Archiv, ohne
+Entpacken, und heißen in der Liste „Archiv.zip\Ordner\Lied.mid“. Speichern legt in diesem Fall
+eine neue Datei an (Speichern unter), der Export landet neben dem Archiv.
+Effekte-Menü: Strg+Umschalt+H, C und D schalten Hall, Chorus und Delay ohne den Einstellungsdialog
+ein und aus; NVDA sagt den neuen Zustand an. „Was läuft gerade?“ (Strg+Umschalt+I) nennt auch,
+ob die Datei GS oder XG ist und welchen Hall und Chorus sie verlangt.
+
+Track-Editor (Strg+D)
+---------------------
+Eigenes Fenster für alles, was die Datei verändert: Spurliste mit Stumm und Solo,
+Spur bearbeiten (F2 oder Eingabetaste), Ereignisliste (Strg+E), Spur löschen (Entf),
+Tempo der Datei ändern, Rückgängig (Strg+Z), Speichern (Strg+S) und Speichern unter.
+Abspielen wie in der DAW von SuperSynth: Strg+Leertaste (oder Strg+P) spielt oder hält an,
+Strg+Umschalt+Leertaste stoppt und springt an den Anfang. Escape schließt das Fenster;
+Änderungen bleiben erhalten, bis eine andere Datei geladen wird (dann fragt MIDI Studio
+nach). Der Track-Editor hat eigene Kürzel, F1 zeigt sie.
+
+Aufnehmen und Komponieren (im Track-Editor)
+-------------------------------------------
+Strg+R startet die Aufnahme und beendet sie wieder. Gespielt wird mit der PC-Tastatur in der
+„Spielfläche“ des Track-Editors (nach Strg+R steht der Fokus dort; Tab erreicht sie auch), im
+Instrument-Reiter oder mit dem MIDI-Keyboard. Kanal, Instrument, Oktave und Transponieren
+stellst du vorher im Instrument-Reiter ein (Strg+2); die Aufnahme nimmt diesen Klang mit.
+Beim Beenden wird das Gespielte eine neue Spur „Aufnahme 1“, „Aufnahme 2“ … mit Bank,
+Programm, Reglern und Stimmung des Instruments am Anfang; Noten, Anschlag, Pitchbend, Pedal und
+Regler bleiben auf den Tick genau erhalten. Strg+Z nimmt eine Aufnahme zurück, Strg+S speichert.
+Steht das Lied beim Start, zählt ein Takt Metronom vor (Taktart und Tempo aus der Datei), und
+die Aufnahme beginnt am Anfang des Takts; läuft es schon, beginnt sie sofort an der aktuellen
+Stelle. Während der Aufnahme läuft das Lied mit und auch über sein Ende hinaus. Metronom und
+Vorzähler lassen sich im Menü „Aufnahme“ abschalten; das Metronom folgt dem Lautstärkeregler.
+Pause, Stopp oder eine andere Datei beenden die Aufnahme ebenfalls.
+Strg+N (Datei-Menü des Track-Editors) legt eine leere MIDI-Datei an (120 Schläge pro Minute,
+4/4-Takt) und lädt sie, zum Komponieren von Grund auf.
+Strg+Q (Spur-Menü) quantisiert die gewählte Spur: Notenanfänge rücken auf das nächste
+Rasterfeld (Viertel bis Zweiunddreißigstel, auch Triolen); mit weniger als 100 Prozent Stärke nur
+ein Stück dorthin, das Gespielte bleibt lebendiger. Wahlweise kommen auch die Notenlängen aufs
+Raster.
+Wahlweise in die gewählte Spur: Ist im Menü „Aufnahme“ „In die gewählte Spur aufnehmen“
+angehakt, kommt das Gespielte in die ausgewählte Spur statt in eine neue. Vorhandene Noten
+bleiben, und Bank, Programm und Regler werden nur geschrieben, wenn sie sich vom Stand der Spur
+an dieser Stelle unterscheiden. In die Taktspur (Spur 1 einer Datei vom Typ 1) wird nie
+aufgenommen; dann entsteht wie sonst eine neue Spur.
+
+Aufnahme in Schleife und Punch-in
+---------------------------------
+Die A-B-Schleife setzt du mit Strg+Umschalt+1 (Punkt A) und Strg+Umschalt+2 (Punkt B), oder
+genau auf Taktgrenzen im Track-Editor über Wiedergabe, A-B-Schleife, „Schleife über Takte“
+(von Takt, bis Takt). Strg+Umschalt+3 hebt sie auf. Die Schleife darf auch hinter dem Liedende
+liegen, etwa in einer neuen, leeren Datei; dort läuft sie nur bei der Aufnahme.
+Ist eine Schleife gesetzt, nimmt Strg+R in Durchgängen auf: Die Aufnahme beginnt bei A (mit
+Vorzähler, wenn eingeschaltet), springt bei B zurück und nimmt weiter auf, bis du sie beendest.
+Die Statusleiste nennt den Durchgang. Normalerweise liegen alle Durchgänge übereinander in
+einer Spur, so lässt sich zum Beispiel ein Schlagzeugmuster Schicht für Schicht einspielen. Mit
+„Schleifendurchgänge als eigene Spuren“ im Menü „Aufnahme“ wird jeder Durchgang, in dem gespielt
+wurde, eine eigene Spur „Aufnahme 1, Durchgang 1“ usw.; die gelungenen behältst du, die anderen
+löschst du. Jeder Durchgang ist für sich abgeschlossen: Was bei B noch klingt, endet dort; ein
+gehaltenes Pedal gilt im nächsten Durchgang weiter. Töne, die du bis etwa 60 Millisekunden vor B
+anschlägst, zählen zum nächsten Durchgang und kommen genau auf A, denn wer auf die Eins zielt,
+trifft oft knapp davor.
+Punch-in: Ist „Punch-in zwischen A und B“ im Menü „Aufnahme“ angehakt, läuft das Lied bei
+Strg+R einen Takt vor A los (am Liedanfang ohne Vorlauf), aufgenommen wird nur zwischen A und B,
+und bei B endet die Aufnahme von selbst. Die Schleife ruht dabei und gilt danach wieder. Was im
+Vorlauf eingestellt oder getreten wurde (Regler, Pedal), gilt ab A. Mit „In die gewählte Spur
+aufnehmen“ ersetzt das Gespielte in der ausgewählten Spur alles zwischen A und B; Regler und
+Programmwechsel aus dem ersetzten Bereich gelten ab B weiter wie vorher. Ohne diesen Haken wird
+der Punch-in eine neue Spur. Wurde zwischen A und B nichts gespielt, bleibt alles, wie es war.
+
+Noten von Hand eingeben (Strg+I, Spur-Menü)
+-------------------------------------------
+Strg+I öffnet für die gewählte Spur den Dialog „Noten eingeben“, Note für Note ohne Echtzeit.
+Er beginnt hinter der letzten Note der Spur. Takt, Schlag und Ticks bestimmen die Position,
+dazu Tonhöhe (mit Notennamen, auf Kanal 10 mit Schlagzeugnamen), Länge (Ganze bis
+Zweiunddreißigstel, punktiert und Triolen), Anschlag und Kanal. Beim Wählen einer Tonhöhe
+klingt sie kurz an. Die Eingabetaste fügt die Note ein und rückt um ihre Länge weiter;
+„Pause“ rückt ohne Note weiter, „Letzte zurücknehmen“ nimmt die letzte Note oder Pause zurück.
+Schneller geht es mit der PC-Tastatur in der Spielfläche des Dialogs (oder im
+Instrument-Reiter, am MIDI-Keyboard): jeder gespielte Ton wird an der Position eingefügt,
+gleichzeitig gehaltene Tasten werden ein Akkord, und nach dem Loslassen rückt die Position
+weiter. NVDA sagt jede eingefügte Note und die nächste Position an. „Ab Position abspielen“
+spielt das Lied ab der eingestellten Stelle. Wird die Taktspur gewählt, kommen die Noten in
+eine neue Spur. Alles lässt sich mit Strg+Z zurücknehmen.
+Im Spur-Menü legt „Leere Spur hinzufügen“ eine neue Spur ohne Noten an, etwa für die
+Noteneingabe; F2 benennt sie.
+
+Notenliste (Strg+L, Spur-Menü)
+------------------------------
+Strg+L zeigt alle Noten der gewählten Spur als Liste: Position (Takt, Schlag, Ticks),
+Tonhöhe, Länge, Anschlag und Kanal, nach der Zeit geordnet. Die Pfeiltasten wählen eine Note,
+mit Umschalt mehrere (Strg+A alle). Die Tasten ändern die ausgewählten Noten sofort:
+  Strg+Pfeil hoch/runter          einen Halbton höher/tiefer (mit Umschalt eine Oktave)
+  Strg+Pfeil links/rechts         um das Raster früher/später (mit Umschalt um einen Takt)
+  Alt+Pfeil links/rechts          um das Raster kürzer/länger
+  Alt+Pfeil hoch/runter           Anschlag 10 lauter/leiser
+  Leertaste                       anhören (ein Akkord klingt zusammen)
+  Eingabetaste                    Note bearbeiten (Takt, Schlag, Tonhöhe, Länge, Anschlag, Kanal)
+  Einfg                           neue Note hinter der gewählten
+  Entf                            löschen
+  Strg+Z                          zurücknehmen
+Das Raster (Ganze bis Zweiunddreißigstel) steht unter der Liste. NVDA sagt jede Änderung an,
+und die geänderten Noten bleiben ausgewählt. Alle Befehle stehen auch im Kontextmenü
+(Kontextmenütaste oder Umschalt+F10). „Ab hier abspielen“ spielt ab der ersten gewählten Note.
+
+Takte kopieren und einfügen (Menü Bearbeiten im Track-Editor)
+-------------------------------------------------------------
+Strg+C kopiert Takte, Strg+X schneidet sie aus: von Takt, bis Takt (Vorgabe ist der Takt der
+Abspielstelle) aus der gewählten Spur oder aus allen Spuren. Strg+V fügt sie ab einem Takt ein,
+auf Wunsch mehrmals hintereinander, auf drei Arten:
+  Dazumischen   das Vorhandene bleibt, die Takte kommen dazu
+  Ersetzen      das Vorhandene im Bereich weicht
+  Einfügen      alles ab der Stelle rückt in allen Spuren nach hinten
+Takte aus einer Spur kommen in die gewählte Spur, auf deren Kanal und ohne Programm-, Bank-,
+Lautstärke-, Panorama-, Hall- und Chorus-Angaben der Quelle, so behält die Zielspur ihren Klang.
+Takte aus mehreren Spuren kommen wieder in dieselben Spuren. Kopiert werden Noten, Regler,
+Pitchbend und Texte, nicht Tempo und Taktart. Noten, die über das Ende hinausklingen, enden
+dort; ein gehaltenes Pedal wird mitgenommen. Die Einrichtung einer Spur am Liedanfang
+(Instrument, Lautstärke usw.) bleibt immer stehen.
+„Takte löschen“ entfernt Takte aus allen Spuren, alles dahinter rückt nach vorn; Tempo- und
+Taktartwechsel aus dem Bereich gelten danach ab seinem Anfang. „Leere Takte einfügen“ schafft
+in allen Spuren Platz. Alles lässt sich mit Strg+Z zurücknehmen.
+
+Metronom bei der Wiedergabe
+---------------------------
+Im Menü „Wiedergabe“ des Track-Editors schaltet „Metronom bei der Wiedergabe“ einen Klick auf
+den Schlägen des Lieds ein, auch ohne Aufnahme (betonter Klick auf der Eins jedes Takts). Er
+folgt Taktart, Tempo und Wiedergabegeschwindigkeit der Datei und dem Lautstärkeregler. Die
+Einstellung bleibt gespeichert.
+
+Ausgang
+-------
+Als Ausgang dient der interne Synthesizer oder ein beliebiger MIDI-Ausgang
+(zum Beispiel VirtualMIDISynth oder ein angeschlossenes Gerät). Bei einem MIDI-Ausgang
+wirken Lautstärkeregler und Stumm über die Kanallautstärke (Regler 7), die das Gerät
+erhält; beim Beenden oder Wechseln des Ausgangs bekommt es die Werte des Lieds ungedämpft
+zurück. Der Lautstärkeregler gilt für den Player; das Instrument hat eigene Regler.
+
+Reiter „Instrument“ (Strg+2)
+----------------------------
+Im Spielbereich wird die PC-Tastatur zur Klaviatur (nur dort, damit keine Systemtöne entstehen):
+  Q-Reihe (Q bis +): weiße Tasten ab C, Zahlenreihe (^ bis ´): schwarze Tasten
+  Y-Reihe (< bis -): weiße Tasten eine Oktave tiefer, A-Reihe (A bis #): schwarze Tasten
+  Die Tasten gelten nach ihrer Lage und funktionieren daher mit jedem Tastaturlayout.
+  Pfeil rauf/runter: Kanal, Pfeil links/rechts: Oktave, Pos1/Ende: Anschlag,
+  Bild auf/ab: Instrument, Strg+Bild auf/ab: Bank, Leertaste: Sustain.
+  Umschalt links/rechts: einen Halbton tiefer/höher transponieren. Das bleibt so, bis die
+  andere Umschalttaste es zurücknimmt; klingende Töne gehen sofort mit, Schlagzeug nicht.
+  Falls die Windows-Einrastfunktion an ist, meldet sie sich nach fünfmal Umschalt.
+Ein MIDI-Keyboard spielt dagegen immer, egal wo der Fokus ist (Anschlag, Sustain-Pedal,
+Modulationsrad, Pitchbend mit einstellbarem Bereich). Alle gängigen MIDI-Effekte
+(Lautstärke, Ausdruck, Panorama, Hall, Chorus, Delay, Tremolo, Phaser, Modulation, Filter,
+Hüllkurve, Vibrato, Portamento, Stimmung) sind als Regler für den gewählten Kanal da.
+
+Stimmen und Überlastschutz
+--------------------------
+Unter Datei, Einstellungen (Strg+Umschalt+E), Reiter MIDI-Synthese, lässt sich die Höchstzahl
+gleichzeitiger Stimmen von 16 bis 1.000.000 einstellen. Die Stimmen werden auf alle Prozessorkerne verteilt. Live rechnet
+MIDI Studio so viele, wie der Prozessor in Echtzeit schafft; wird es zu viel, lässt der
+Überlastschutz die leisesten Stimmen weg, statt zu stottern. Ab welchem Anteil der Echtzeit er
+eingreift, bestimmt „Höchste Rechenzeit für die Stimmen in Prozent“ (Standard 70; 0 schaltet ihn
+ab, dann kann es bei zu vielen Noten stottern). Die Statusleiste zeigt Stimmenzahl,
+Auslastung und „Überlastschutz aktiv“. Beim Export gilt der Überlastschutz nicht: Dort wird
+jede Stimme bis zur Höchstzahl gerechnet, das dauert bei sehr dichten Dateien (Black MIDI)
+entsprechend länger.
+
+Black-MIDI-Modus (ebenfalls in den Einstellungen): Eine erneut angeschlagene Taste beendet ihre
+alten Stimmen sofort, Noten unter einem einstellbaren Anschlag entfallen, und jede Stimme wird
+schlichter gerechnet (ohne Klangfilter, einfachere Interpolation, Ausklingen endet bei −60 dB).
+Das klingt etwas trockener, schafft aber ein Vielfaches an Noten: Eine Testdatei mit rund
+38.000 Anschlägen pro Sekunde war beim Export in 4 statt 180 Sekunden fertig.
+Bei eingeschaltetem Black-MIDI-Modus lässt sich außerdem die Abtastrate des Players wählen
+(32.000, 22.050, 16.000, 11.025 oder 8.000 Hz statt der Ausgaberate). Weniger Abtastrate heißt
+weniger Rechenzeit und absichtlich dumpferer, älterer Klang; 22.050 Hz braucht etwa die halbe
+Rechenzeit. Das gilt bei der Wiedergabe über den eingebauten Synthesizer und beim Export mit
+Black-MIDI-Modus.
+
+Klangqualität
+-------------
+In den Einstellungen (Strg+Umschalt+E) lässt sich die Interpolation wählen, also wie die
+Samples auf andere Tonhöhen umgerechnet werden:
+- Sinc mit 16 Stützstellen: am saubersten, braucht am meisten Rechenzeit.
+- Sinc mit 8 Stützstellen (Standard): sehr sauber. Hohe Töne klingen klar, ohne das leise
+  Klirren und Zischeln der einfacheren Verfahren.
+- Kubisch: der bisherige Klang von MIDI Studio.
+- Linear: am schnellsten.
+- Keine: knackig und rau wie bei alten Trackern.
+Gemessen an einem hohen Ton liegt der Abstand zwischen Ton und Störgeräusch bei Sinc 8 bei
+rund 68 dB, bei kubisch bei rund 28 dB. Sinc 8 braucht etwa 15 % mehr Rechenzeit als kubisch,
+Sinc 16 etwa 45 % mehr. Im Black-MIDI-Modus wird immer linear gerechnet.
+Noten setzen auf den Abtastwert genau ein, ohne Verzögerung und ohne Einblenden, wie in
+VirtualMIDISynth (im Black-MIDI-Modus und bei „asynchrone MIDI-Verarbeitung aus“ am Anfang
+jedes Blocks).
+Bit-Tiefe (Lo-Fi-Effekt): verringert die Auflösung der Ausgabe absichtlich, bei der Wiedergabe
+und beim Export. 16 Bit klingt wie eine CD, 12 Bit wie ein alter Sampler, 8 Bit wie eine alte
+Spielkonsole, 4 Bit völlig kaputt. „Volle Qualität“ schaltet den Effekt aus.
+
+Einstellungen wie in VirtualMIDISynth
+-------------------------------------
+Der Einstellungsdialog ist in vier Reiter aufgeteilt wie die Optionen von VirtualMIDISynth
+(zwischen ihnen wechselt Strg+Tab):
+- Gerät: Audiogerät; zusätzlicher Ausgabepuffer (0 bis 1000 ms, verhindert Aussetzer bei kurzer
+  Überlastung, verzögert aber alles, auch das Spielen mit der Tastatur; VirtualMIDISynth nimmt
+  250 ms, MIDI Studio ohne Zuschlag so wenig wie möglich); Abtastrate des Synthesizers (wie das
+  Audiogerät oder 22.050 bis 96.000 Hz, sauber auf die Rate des Geräts umgerechnet; die
+  Statusleiste nennt sie, wenn sie abweicht); Verzögerung externer MIDI-Ausgänge (0 bis
+  1000 ms): So lange braucht ein externer Ausgang wie VirtualMIDISynth, bis ein Ton zu hören ist.
+  Spielt das Lied darüber, rechnet MIDI Studio diese Zeit bei der Aufnahme heraus, und das
+  Metronom klickt so viel später; so passen Lied, Metronom und Aufnahme zusammen. Zum Einstellen
+  ein Lied mit Schlagzeug über den Ausgang abspielen, im Track-Editor „Metronom bei der
+  Wiedergabe“ einschalten und den Wert erhöhen, bis Klick und Schlagzeug zusammen klingen. 0 lässt
+  alles, wie es ist; für den eingebauten Synthesizer gilt der Wert nicht.
+- MIDI-Synthese: MIDI-Effekte nicht berechnen (Haltepedal, Hall, Chorus, Delay, Tremolo und
+  Phaser entfallen); nur Mono ausgeben; Polyphonie; bei „Note aus“ nur die älteste Note dieser
+  Taste beenden (wird eine Taste erneut angeschlagen, klingen wie in VirtualMIDISynth beide
+  Noten; „Note aus“ beendet dann sonst beide auf einmal);
+  Interpolation; höchste Rechenzeit; Bit-Tiefe (8 Bit entspricht „8-Bit-Rendering erzwingen“);
+  asynchrone MIDI-Verarbeitung aus (die Noten des Lieds werden dann nur am Anfang jedes
+  Audioblocks verarbeitet, etwas ungenaueres Timing); Ausgangsverstärkung; Black-MIDI-Modus.
+- Effekte: Hallart, Hall, Chorus und Delay (siehe unten).
+- Darstellung: Sprache; Aktivitätsanzeige (Stimmen und Last in der Statusleiste) ausblenden;
+  Fenster beim Verschieben an den Bildschirmrändern einrasten (Umschalttaste hält es an).
+Nicht übernommen: Hardware-Mixing (seit Windows Vista mischt immer Windows selbst, der Schalter
+hätte keine Wirkung), Anzahl der Geräte, schwarze Liste der MIDI-Programme, die Meldung „Gerät
+wird bereits verwendet“ und der automatische Start. „Standardwerte“ setzt alle Reiter außer der
+Sprache zurück.
+
+Effekte und Hall aus der MIDI-Datei
+-----------------------------------
+Hallart: „Eigener Hall“ ist der bisherige, einstellbare Hall. „MIDI-Hall wie VirtualMIDISynth“
+klingt wie der Hall und Chorus von VirtualMIDISynth (nachgemessen: Nachhallzeit etwa 2 Sekunden,
+Einsatz nach etwa 18 ms, Höhen über etwa 14 kHz gedämpft; Chorus 14 bis 22 ms, etwa 0,35 Hz);
+einstellbar sind dann nur Hall- und Chorus-Level von 0 bis 127 (64 ist der Standard von GS, wie
+„Hall Max-Level“ und „Chorus Max-Level“ in VirtualMIDISynth). Setzt eine MIDI-Datei per SysEx
+einen eigenen Pegel oder Halltyp, gilt dieser, außer „MIDI-SysEx-Nachrichten übersteuern“ ist an.
+In den Einstellungen haben Hall, Chorus und Delay je ein Kästchen zum Einschalten. Die Regler
+eines Effekts erscheinen erst, wenn er eingeschaltet ist; ebenso der Mindestanschlag erst bei
+eingeschaltetem Black-MIDI-Modus. Ausgeschaltete Werte bleiben gespeichert.
+Viele MIDI-Dateien legen selbst fest, wie der Hall klingen soll (Roland GS: Halltyp wie Raum,
+Halle oder Platte, Nachhallzeit, Pegel, Vorfilter; Yamaha XG: Halltyp, Nachhallzeit, Pegel,
+auch „kein Hall“), ebenso den Chorus (Chorus-Art, Pegel, Geschwindigkeit, Tiefe). MIDI Studio
+übernimmt diese Angaben beim eigenen Hall, solange „Hall- und Chorus-Angaben aus der MIDI-Datei
+übernehmen“ eingeschaltet ist (Standard). Sie wirken relativ zu den eigenen Werten: Die Einstellungen sind
+der Grundklang, die Datei macht den Raum kleiner, größer, leiser oder lauter. Beim Springen im
+Lied gelten genau die Angaben bis zur neuen Stelle, beim nächsten Lied wieder der Grundklang.
+
+Exportieren (Strg+Umschalt+W)
+-----------------------------
+Rendert eine oder beliebig viele MIDI-Dateien mit den SoundFonts in Audiodateien: WAV (16 Bit,
+24 Bit, 32 Bit Gleitkomma), FLAC (16 oder 24 Bit, verlustfrei gepackt) oder MP3 (128 bis
+320 kBit/s), mit 44,1, 48 oder 96 kHz (MP3 höchstens 48 kHz). Dateien lassen sich einzeln, als
+ganzer Ordner samt Unterordnern oder als komplette Wiedergabeliste hinzufügen; mehrere Dateien
+werden gleichzeitig bearbeitet. Gespeichert wird neben der jeweiligen MIDI-Datei oder in einem
+gewählten Ordner; vorhandene Dateien bleiben erhalten („Lied (2).mp3“), außer Überschreiben ist
+eingeschaltet.
+- Normalisieren: Gerendert wird zuerst verlustfrei, dann wird die lauteste Stelle auf −1 dB
+  gebracht. So übersteuert nichts, auch nicht bei Tausenden gleichzeitigen Noten. Ohne
+  Normalisieren greift derselbe Limiter wie bei der Wiedergabe (außer bei 32-Bit-Gleitkomma).
+- Kanäle: alles in einer Datei, jeden MIDI-Kanal als eigene Datei („Lied - Kanal 01.wav“) zum
+  Weiterbearbeiten, oder beides. Beim Normalisieren erhalten alle Dateien eines Lieds denselben
+  Faktor; die Einzelkanäle ergeben zusammen genau die Gesamtmischung.
+- Der Black-MIDI-Modus lässt sich für den Export eigens einschalten.
+Der Export läuft im Hintergrund in einem Fortschrittsfenster; „Im Hintergrund weiterarbeiten“
+(oder Escape) blendet es aus, Strg+Umschalt+W zeigt es wieder, „Export abbrechen“ bricht ab,
+ohne halbfertige Dateien zu hinterlassen. Die Wiedergabe läuft währenddessen ungestört weiter.
+Es gelten dieselben Klangeinstellungen wie bei der Wiedergabe (Stimmen, Effekte, Hallart,
+Verstärkung, Interpolation, Bit-Tiefe, Mono und „nur die älteste Note beenden“); die Abtastrate
+wählt der Exportdialog selbst.
+
+Lautstärke des eingebauten Synthesizers
+---------------------------------------
+Bei 100 % Ausgangsverstärkung (Einstellungen) klingt der eingebaute Synthesizer etwa so laut
+wie VirtualMIDISynth mit denselben SoundFonts. Laute Stellen fängt ein Limiter ab: Er senkt
+die Lautstärke kurz vorher sanft ab, sodass nichts über −1 dB hinausgeht und nichts verzerrt.
+Seit dem 19.12.2026 ist die Ausgabe dafür 5 dB leiser als zuvor; wer es lauter möchte, stellt
+die Ausgangsverstärkung höher – der Limiter verhindert weiterhin das Übersteuern.
+
+Portable Nutzung
+----------------
+Liegt neben MidiStudio.exe eine Datei „portable.txt“ (oder bereits eine „settings.json“),
+speichert MIDI Studio seine Einstellungen dort. Sonst liegen sie unter %APPDATA%\MidiStudio.
+Die portable ZIP-Datei und die portable Fassung aus dem Setup enthalten „portable.txt“ bereits.
+
+Befehlszeile
+------------
+MidiStudio.exe [Dateien …]               öffnet MIDI-Dateien, SoundFonts oder .vmssf-Listen
+MidiStudio.exe --render ein.mid aus.wav SoundFont …   rendert ohne Oberfläche
+  Das Format folgt der Endung (.wav, .flac, .mp3). Zusätzliche Angaben vor den SoundFonts:
+  --voices N  --rate 48000  --normalize  --black [Mindestanschlag]  --channels  --both
+
+Lizenz: MIDI Studio ist Open Source unter der Apache-Lizenz 2.0 (Dateien LICENSE und NOTICE).
+Die MP3-Kodierung verwendet LAME (GNU LGPL), FLAC wird mit flacenc geschrieben; die Lizenzen
+aller verwendeten Bibliotheken stehen in THIRD-PARTY-LICENSES.txt.
