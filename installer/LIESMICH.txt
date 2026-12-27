@@ -102,6 +102,12 @@ Abspielen wie in der DAW von SuperSynth: Strg+Leertaste (oder Strg+P) spielt ode
 Strg+Umschalt+Leertaste stoppt und springt an den Anfang. Escape schließt das Fenster;
 Änderungen bleiben erhalten, bis eine andere Datei geladen wird (dann fragt MIDI Studio
 nach). Der Track-Editor hat eigene Kürzel, F1 zeigt sie.
+Automatische Sicherung: Ungespeicherte Änderungen und eine laufende Aufnahme hält MIDI Studio
+alle paar Sekunden im Ordner „Sicherung“ neben den Einstellungen fest. Nach einem Absturz oder
+Stromausfall fragt es beim nächsten Start, ob es sie wiederherstellen soll. „Später“ behält die
+Sicherung; „Sicherung wiederherstellen“ im Menü Datei des Track-Editors fragt noch einmal. Deine
+Datei ändert sich dabei erst, wenn du speicherst. Abschalten lässt sich die Sicherung im selben
+Menü.
 
 Aufnehmen und Komponieren (im Track-Editor)
 -------------------------------------------

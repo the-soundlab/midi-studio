@@ -916,7 +916,7 @@ impl App {
     }
 
     /// Fehlende Titel aus- und wieder vorhandene einblenden
-    fn refresh_view(&mut self) {
+    pub(super) fn refresh_view(&mut self) {
         let keep = self.ptree.keep_after(|i| !self.is_visible(&self.entries[i]));
         self.rebuild_playlist(keep);
     }
@@ -1041,7 +1041,7 @@ impl App {
 
     /// Dateien hinten anhängen, soweit sie noch nicht in der Liste sind. Gibt den Eintrag der
     /// ersten vorhandenen zurück (neu oder schon da); die in `missing` bleiben ausgeblendet.
-    fn add_entries(&mut self, files: Vec<PathBuf>, missing: &HashSet<PathBuf>) -> Option<usize> {
+    pub(super) fn add_entries(&mut self, files: Vec<PathBuf>, missing: &HashSet<PathBuf>) -> Option<usize> {
         let mut known: HashMap<PathBuf, usize> = self.entries.iter().enumerate().map(|(i, e)| (e.path.clone(), i)).collect();
         let loaded = self.loaded();
         let mut first = None;
@@ -1142,46 +1142,7 @@ impl App {
         let path = self.entries[i].path.clone();
         match Song::load(&path) {
             Ok(song) => {
-                let tl = Arc::new(Timeline::build(&song));
-                {
-                    let e = &mut self.entries[i];
-                    e.duration = Some(tl.duration);
-                    e.kind = song.kind.clone();
-                    e.title = list_title(&song);
-                    e.error = None;
-                }
-                {
-                    let ports = self.ports.clone();
-                    let mut e = lock(&self.shared);
-                    e.load(tl.clone(), self.s.speed_percent as f64 / 100.0, self.s.transpose, &ports);
-                    e.play(&ports);
-                }
-                let old = self.current.replace(i);
-                self.song = Some(song);
-                self.timeline = Some(tl);
-                self.dirty = false;
-                self.undo.clear();
-                self.clean_depth = Some(0);
-                self.lyric_line.clear();
-                self.pw.lyric.set_label("");
-                if let Some(o) = old {
-                    self.fill_row(o);
-                }
-                self.fill_row(i);
-                // Die Auswahl folgt der Wiedergabe, außer man sieht sich gerade woanders im Baum
-                // um. Bei einem ausgewählten Ordner mit dem Titel darin geht sie zum Titel.
-                let follow = !self.pw.tree.has_focus()
-                    || self.ptree.selected().is_none_or(|n| {
-                        let under = self.ptree.entries_under(n);
-                        under.contains(&i) || old.is_some_and(|o| under == [o])
-                    });
-                if follow {
-                    self.select_entry(i);
-                }
-                self.fill_tracks(None);
-                self.show_song_info();
-                self.update_transport();
-                self.sync_playlist_settings();
+                self.load_song(i, song, true);
                 if announce || !self.pw.tree.has_focus() {
                     let t = self.song_title();
                     self.announce(&t);
@@ -1200,6 +1161,52 @@ impl App {
                 self.message(&tf!("„{}“ konnte nicht geladen werden: {}", name, e), true);
             }
         }
+    }
+
+    /// Übernimmt ein gelesenes Lied als Eintrag `i` der Wiedergabeliste, ohne Rückgängig-Schritte
+    pub(super) fn load_song(&mut self, i: usize, song: Song, play: bool) {
+        let tl = Arc::new(Timeline::build(&song));
+        {
+            let e = &mut self.entries[i];
+            e.duration = Some(tl.duration);
+            e.kind = song.kind.clone();
+            e.title = list_title(&song);
+            e.error = None;
+        }
+        {
+            let ports = self.ports.clone();
+            let mut e = lock(&self.shared);
+            e.load(tl.clone(), self.s.speed_percent as f64 / 100.0, self.s.transpose, &ports);
+            if play {
+                e.play(&ports);
+            }
+        }
+        let old = self.current.replace(i);
+        self.song = Some(song);
+        self.timeline = Some(tl);
+        self.dirty = false;
+        self.undo.clear();
+        self.clean_depth = Some(0);
+        self.lyric_line.clear();
+        self.pw.lyric.set_label("");
+        if let Some(o) = old {
+            self.fill_row(o);
+        }
+        self.fill_row(i);
+        // Die Auswahl folgt der Wiedergabe, außer man sieht sich gerade woanders im Baum
+        // um. Bei einem ausgewählten Ordner mit dem Titel darin geht sie zum Titel.
+        let follow = !self.pw.tree.has_focus()
+            || self.ptree.selected().is_none_or(|n| {
+                let under = self.ptree.entries_under(n);
+                under.contains(&i) || old.is_some_and(|o| under == [o])
+            });
+        if follow {
+            self.select_entry(i);
+        }
+        self.fill_tracks(None);
+        self.show_song_info();
+        self.update_transport();
+        self.sync_playlist_settings();
     }
 
     fn unload(&mut self) {
@@ -1848,6 +1855,7 @@ impl App {
 
     pub(super) fn after_song_change(&mut self) {
         let Some(song) = &self.song else { return };
+        self.backup.touch();
         let tl = Arc::new(Timeline::build(song));
         let ports = self.ports.clone();
         lock(&self.shared).replace_timeline(tl.clone(), &ports);
@@ -2165,6 +2173,7 @@ impl App {
         // Export im Hintergrund
         self.export_tick();
         self.rec_tick();
+        self.backup_tick();
 
         // Dauert das Laden der Klänge länger, die Stille einmal erklären
         if lock(&self.shared).waiting().is_none() {

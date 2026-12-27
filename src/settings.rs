@@ -289,6 +289,8 @@ pub struct Settings {
     /// Noteneingabe: Länge (Index in der Auswahl) und Anschlag
     pub step_len: u32,
     pub step_vel: u8,
+    /// Ungespeicherte Änderungen automatisch sichern
+    pub autosave: bool,
 }
 
 impl Default for Settings {
@@ -339,6 +341,7 @@ impl Default for Settings {
             rec_takes: false,
             step_len: 4,
             step_vel: 100,
+            autosave: true,
         }
     }
 }

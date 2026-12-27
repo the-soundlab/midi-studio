@@ -107,6 +107,11 @@ Playback as in the DAW of SuperSynth: Ctrl+Space (or Ctrl+P) plays or pauses,
 Ctrl+Shift+Space stops and jumps to the start. Escape closes the window; changes are kept
 until another file is loaded (MIDI Studio then asks). The track editor has its own
 shortcuts, F1 shows them.
+Automatic backup: every few seconds MIDI Studio stores unsaved changes and a running recording
+in the folder "Sicherung" next to the settings. After a crash or power failure it asks at the
+next start whether to restore them. "Later" keeps the backup; "Restore Backup" in the File menu
+of the track editor asks again. Your file only changes when you save. The backup can be switched
+off in the same menu.
 
 Recording and composing (in the track editor)
 ---------------------------------------------

@@ -55,6 +55,7 @@ Mit A-B-Schleife nimmt Strg+R in Durchgängen auf: alle übereinander, oder mit 
 Datei
 Strg+Z: Rückgängig (bis zu 50 Schritte)
 Strg+S: Speichern, Strg+Umschalt+S: Speichern unter
+Menü Datei, „Automatische Sicherung“: hält ungespeicherte Änderungen und eine laufende Aufnahme alle paar Sekunden fest. Nach einem Absturz bietet MIDI Studio sie beim Start an; „Sicherung wiederherstellen“ im selben Menü fragt noch einmal.
 Escape: Track-Editor schließen (Änderungen bleiben erhalten, bis die Datei gewechselt wird)
 
 Wiedergabe (wie in der DAW von SuperSynth)
@@ -102,6 +103,7 @@ With an A-B loop, Ctrl+R records in passes: all layered, or with “Loop Passes 
 File
 Ctrl+Z: undo (up to 50 steps)
 Ctrl+S: save, Ctrl+Shift+S: save as
+File menu, “Automatic Backup”: keeps unsaved changes and a running recording safe every few seconds. After a crash MIDI Studio offers them at the next start; “Restore Backup” in the same menu asks again.
 Escape: close the track editor (changes are kept until the file is changed)
 
 Playback (as in the SuperSynth DAW)
@@ -115,13 +117,23 @@ F12: all notes off
 The status bar shows the state, the position and whether there are unsaved changes (in NVDA read it with NVDA+End).";
 
 /// Schalter der Menüs: Metronom bei der Aufnahme, Vorzähler, in die gewählte Spur, Metronom
-/// bei der Wiedergabe
-fn build_menus(frame: &Frame, [metronome, count_in, into_selected, play_metronome, punch, takes]: [bool; 6]) {
+/// bei der Wiedergabe, Punch-in, Durchgänge als Spuren, automatische Sicherung
+fn build_menus(frame: &Frame, [metronome, count_in, into_selected, play_metronome, punch, takes, autosave]: [bool; 7]) {
     let file = Menu::builder().build();
     item(&file, ID_NEW_FILE, tl!("&Neue MIDI-Datei …\tCtrl+N"), tl!("Legt eine leere MIDI-Datei zum Komponieren an"));
     file.append_separator();
     item(&file, ID_SAVE, tl!("&Speichern\tCtrl+S"), tl!("Speichert die bearbeitete MIDI-Datei"));
     item(&file, ID_SAVE_AS, tl!("Speichern &unter …\tCtrl+Shift+S"), "");
+    file.append_separator();
+    checkable(
+        &file,
+        ID_AUTOSAVE,
+        tl!("&Automatische Sicherung"),
+        tl!("Sichert ungespeicherte Änderungen, damit nach einem Absturz nichts verloren ist"),
+        ItemKind::Check,
+    )
+    .check(autosave);
+    item(&file, ID_BACKUP_RESTORE, tl!("Sicherung &wiederherstellen …"), tl!("Lädt Änderungen, die bei einem Absturz nicht gespeichert waren"));
     file.append_separator();
     item(
         &file,
@@ -235,7 +247,7 @@ pub(super) fn open(rc: &AppRc, main: Frame) {
     if let Some(bmp) = Bitmap::from_rgba(include_bytes!("../../assets/icon_128.rgba"), 128, 128) {
         frame.set_icon(&bmp);
     }
-    let switches = rc.try_borrow().map(|a| [a.s.rec_metronome, a.s.rec_count_in, a.s.rec_into_selected, a.s.play_metronome, a.s.rec_punch, a.s.rec_takes]).unwrap_or([true, true, false, false, false, false]);
+    let switches = rc.try_borrow().map(|a| [a.s.rec_metronome, a.s.rec_count_in, a.s.rec_into_selected, a.s.play_metronome, a.s.rec_punch, a.s.rec_takes, a.s.autosave]).unwrap_or([true, true, false, false, false, false, true]);
     build_menus(&frame, switches);
 
     let panel = Panel::builder(&frame).build();

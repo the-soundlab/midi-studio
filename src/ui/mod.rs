@@ -16,6 +16,7 @@ mod player;
 mod notelist;
 mod notes;
 mod record;
+mod restore;
 mod snap;
 
 use crate::a11y;
@@ -142,6 +143,10 @@ pub(super) const ID_SORT_FORMAT: i32 = 6115;
 pub(super) const ID_SORT_ASC: i32 = 6116;
 pub(super) const ID_SORT_DESC: i32 = 6117;
 pub(super) const ID_SORT_ALL: i32 = 6118;
+pub(super) const ID_BACKUP_RESTORE: i32 = 6120;
+pub(super) const ID_AUTOSAVE: i32 = 6121;
+/// Nach dem Start: Sicherungen eines abgestürzten Programms anbieten
+pub(super) const ID_BACKUP_CHECK: i32 = 6122;
 
 /// MSAA: EVENT_OBJECT_VALUECHANGE
 pub(super) const EVENT_OBJECT_VALUECHANGE: u32 = 0x800E;
@@ -382,6 +387,8 @@ pub(super) struct App {
     pub undo: Vec<(Song, String)>,
     /// Länge des Rückgängig-Stapels beim zuletzt gespeicherten Stand (None: nicht mehr erreichbar)
     pub clean_depth: Option<usize>,
+    /// Automatische Sicherung der ungespeicherten Änderungen
+    pub backup: crate::backup::Keeper,
     pub dropped_lists: Vec<PathBuf>,
     pub scan_tx: Sender<ScanResult>,
     pub scan_rx: Receiver<ScanResult>,
@@ -737,6 +744,7 @@ fn build(args: Vec<PathBuf>) {
         dirty: false,
         undo: Vec::new(),
         clean_depth: Some(0),
+        backup: crate::backup::Keeper::new(restore::dir()),
         dropped_lists: Vec::new(),
         scan_tx,
         scan_rx,
@@ -805,6 +813,8 @@ fn build(args: Vec<PathBuf>) {
         let h = rc.clone();
         frame.on_close(move |e| {
             if let Ok(mut a) = h.try_borrow_mut() {
+                // Eine laufende Aufnahme nicht verlieren
+                a.finish_recording();
                 if !a.confirm_discard() || !a.confirm_stop_export() {
                     // Abbrechen: Fenster bleibt offen
                     match &e {
@@ -817,6 +827,7 @@ fn build(args: Vec<PathBuf>) {
                 if let Some(t) = a.timer.take() {
                     t.stop();
                 }
+                a.backup.finish();
                 a.keys.borrow_mut().release_all();
                 a.midi_in = None;
                 let ports = a.ports.clone();
@@ -881,6 +892,7 @@ fn build(args: Vec<PathBuf>) {
         // Erst nach dem Anzeigen des Fensters fragen
         frame.post_menu_command(ID_FIRST_RUN);
     }
+    frame.post_menu_command(ID_BACKUP_CHECK);
 }
 
 /// Medientasten (virtuelle Tastencodes) → Befehl
@@ -936,6 +948,8 @@ pub(super) fn dispatch(rc: &AppRc, frame: Frame, id: i32) {
             }
         }
         ID_EDITOR_HELP => editor::editor_help(frame),
+        ID_BACKUP_RESTORE => restore::restore_dialog(rc, false),
+        ID_BACKUP_CHECK => restore::restore_dialog(rc, true),
         ID_TRACK_EDIT => dialogs::track_dialog(rc, frame),
         ID_TRACK_EVENTS => dialogs::events_dialog(rc, frame),
         ID_TRACK_DELETE => player::delete_track(rc, frame),
@@ -1260,6 +1274,16 @@ impl App {
                 let ports = self.ports.clone();
                 lock(&self.shared).panic(&ports);
                 self.message(t("Alle Noten aus."), true);
+            }
+            ID_AUTOSAVE => {
+                self.s.autosave = !self.s.autosave;
+                self.mark_settings();
+                if self.s.autosave {
+                    self.backup.touch();
+                } else {
+                    self.backup.clear();
+                }
+                self.announce(if self.s.autosave { t("Automatische Sicherung an") } else { t("Automatische Sicherung aus") });
             }
             ID_TAB_PLAYER => {
                 self.w.notebook.set_selection(0);

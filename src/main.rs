@@ -6,6 +6,7 @@ mod a11y;
 mod archive;
 mod arrange;
 mod audio;
+mod backup;
 mod engine;
 mod export;
 mod gm;

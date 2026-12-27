@@ -768,6 +768,13 @@ impl Engine {
         Some((rec, stop))
     }
 
+    /// Bisheriger Mitschnitt einer laufenden Aufnahme mit ihrem jetzigen Ende (für die Sicherung)
+    pub fn rec_snapshot(&self) -> Option<(Recorder, f64)> {
+        let rec = self.rec.clone()?;
+        let stop = if rec.clock.valid() { rec.clock.at(Instant::now()) } else { rec.start }.max(rec.start);
+        Some((rec, stop))
+    }
+
     /// Läuft eine Aufnahme (auch während des Vorzählers)?
     pub fn recording(&self) -> bool {
         self.rec.is_some()

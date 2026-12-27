@@ -80,7 +80,7 @@ pub struct RecPlan {
 }
 
 /// Mitschnitt einer Aufnahme
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Recorder {
     pub clock: Clock,
     /// Liedstelle, an der die Aufnahme beginnt (nach dem Vorzähler; beim Punch-in der Anfang
