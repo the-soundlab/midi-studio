@@ -25,6 +25,7 @@ mod t_main;
 mod t_mixer;
 mod t_player;
 mod t_practice;
+mod t_update;
 
 static LANG: AtomicU8 = AtomicU8::new(0);
 
@@ -67,6 +68,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     t_mixer::PAIRS,
     t_player::PAIRS,
     t_practice::PAIRS,
+    t_update::PAIRS,
 ];
 
 fn map() -> &'static HashMap<&'static str, &'static str> {

@@ -27,6 +27,7 @@ mod synth;
 #[cfg(test)]
 mod testutil;
 mod ui;
+mod update;
 mod vmssf;
 
 use std::path::{Path, PathBuf};

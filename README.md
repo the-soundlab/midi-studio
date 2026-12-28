@@ -36,6 +36,8 @@ VirtualMIDISynth.
   Notenliste bearbeiten, Takte kopieren und einfügen, Metronom, Rückgängig.
 - **Export:** WAV, FLAC und MP3, einzeln oder viele Dateien auf einmal, auf Wunsch jeder MIDI-Kanal als eigene Datei.
 - **Ausgabe:** eingebauter Synthesizer oder ein beliebiger MIDI-Ausgang.
+- **Neue Versionen:** Das Menü Hilfe fragt auf Wunsch GitHub nach der neuesten Version, einmalig oder bei jedem Start
+  (anfangs aus). Heruntergeladen wird nichts, es öffnet sich nur auf Nachfrage die Download-Seite.
 
 Die ausführliche Anleitung ist [installer/LIESMICH.txt](installer/LIESMICH.txt); sie liegt auch neben dem Programm.
 
@@ -132,6 +134,8 @@ VirtualMIDISynth.
   list, copy and paste bars, metronome, undo.
 - **Export:** WAV, FLAC and MP3, one file or many at once, optionally every MIDI channel as a separate file.
 - **Output:** built-in synthesizer or any MIDI output.
+- **New versions:** on request, the Help menu asks GitHub for the latest version, once or at every start (off by
+  default). Nothing is downloaded; the download page only opens if you agree.
 
 The full manual is [installer/README-en.txt](installer/README-en.txt); it is also next to the program.
 

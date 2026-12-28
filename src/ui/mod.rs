@@ -19,6 +19,7 @@ mod player;
 mod curves;
 mod notelist;
 mod practice;
+mod updates;
 mod notes;
 mod record;
 mod restore;
@@ -156,6 +157,9 @@ pub(super) const ID_PRACTICE: i32 = 6133;
 pub(super) const ID_PRACTICE_NOTES: i32 = 6134;
 pub(super) const ID_KNOBS: i32 = 6135;
 pub(super) const ID_KNOB_LEARN: i32 = 6136;
+pub(super) const ID_UPDATE: i32 = 6137;
+pub(super) const ID_UPDATE_AUTO: i32 = 6138;
+pub(super) const ID_UPDATE_RESULT: i32 = 6139;
 pub(super) const ID_BACKUP_RESTORE: i32 = 6120;
 pub(super) const ID_AUTOSAVE: i32 = 6121;
 /// Nach dem Start: Sicherungen eines abgestürzten Programms anbieten
@@ -221,6 +225,7 @@ F5: Liste aktualisieren. Dateien, die gerade fehlen (zum Beispiel auf einem USB-
 und erscheinen nach dem Aktualisieren an ihrer alten Stelle, sobald es sie wieder gibt.
 Im Menü Datei: Wiedergabeliste importieren, exportieren und leeren
 Kontextmenütaste oder Umschalt+F10: weitere Aktionen (zum Beispiel im Explorer zeigen)
+Menü Hilfe: auf GitHub nach einer neuen Version suchen, auf Wunsch auch bei jedem Start
 
 Dateien
 Strg+O: MIDI-Datei öffnen, Strg+Umschalt+O: zur Wiedergabeliste hinzufügen
@@ -310,6 +315,7 @@ F5: refresh the list. Files that are missing at the moment (for example on a USB
 and appear in their old place after refreshing as soon as they exist again.
 In the File menu: import, export and clear the playlist
 Applications key or Shift+F10: more actions (for example show in Explorer)
+Help menu: check GitHub for a new version, optionally at every start
 
 Files
 Ctrl+O: open MIDI file, Ctrl+Shift+O: add to playlist
@@ -383,6 +389,7 @@ pub(super) struct Menus {
     pub practice: MenuItem,
     pub lyrics: MenuItem,
     pub sustain_mode: MenuItem,
+    pub update_check: MenuItem,
     /// Effekte-Menü: Hall, Chorus, Delay, Angaben aus der Datei
     pub fx: [MenuItem; 4],
     /// Ansicht: volle Ordnerpfade im Baum
@@ -429,6 +436,7 @@ pub(super) struct App {
     /// Laufende Übung (Übungsmodus)
     practice: Option<practice::Run>,
     knob: knobs::State,
+    update: Option<crate::update::Check>,
     pub timeline: Option<Arc<Timeline>>,
     pub dirty: bool,
     pub undo: Vec<(Song, String)>,
@@ -691,6 +699,10 @@ fn build_menus(frame: &Frame) -> Menus {
 
     let help = Menu::builder().build();
     item(&help, ID_HELP_KEYS, tl!("&Tastenkürzel\tF1"), "");
+    help.append_separator();
+    item(&help, ID_UPDATE, tl!("Nach neuer &Version suchen …"), tl!("Fragt GitHub nach der neuesten Version; heruntergeladen wird nichts"));
+    let update_check = checkable(&help, ID_UPDATE_AUTO, tl!("Beim &Start nach neuer Version suchen"), "", ItemKind::Check);
+    help.append_separator();
     item(&help, ID_ABOUT, tl!("Ü&ber MIDI Studio"), "");
 
     let bar = MenuBar::builder()
@@ -702,7 +714,7 @@ fn build_menus(frame: &Frame) -> Menus {
         .append(help, t("&Hilfe"))
         .build();
     frame.set_menu_bar(bar);
-    Menus { repeat, shuffle, mute, mixer, level, practice, lyrics, sustain_mode, fx, full_paths }
+    Menus { repeat, shuffle, mute, mixer, level, practice, lyrics, sustain_mode, update_check, fx, full_paths }
 }
 
 /// Wurde das Programm minimiert gestartet (Verknüpfung, Start-Process -WindowStyle Minimized)?
@@ -815,6 +827,7 @@ fn build(args: Vec<PathBuf>) {
         loud: crate::loudness::Leveler::new(),
         practice: None,
         knob: Default::default(),
+        update: None,
         timeline: None,
         dirty: false,
         undo: Vec::new(),
@@ -969,6 +982,11 @@ fn build(args: Vec<PathBuf>) {
         frame.post_menu_command(ID_FIRST_RUN);
     }
     frame.post_menu_command(ID_BACKUP_CHECK);
+    with(&rc, |a| {
+        if a.s.update_check {
+            a.update_start(false);
+        }
+    });
 }
 
 /// Medientasten (virtuelle Tastencodes) → Befehl
@@ -1029,6 +1047,7 @@ pub(super) fn dispatch(rc: &AppRc, frame: Frame, id: i32) {
         ID_EDITOR_HELP => editor::editor_help(frame),
         ID_BACKUP_RESTORE => restore::restore_dialog(rc, false),
         ID_BACKUP_CHECK => restore::restore_dialog(rc, true),
+        ID_UPDATE_RESULT => updates::show_result(rc, frame),
         ID_TRACK_EDIT => dialogs::track_dialog(rc, frame),
         ID_TRACK_EVENTS => dialogs::events_dialog(rc, frame),
         ID_TRACK_DELETE => player::delete_track(rc, frame),
@@ -1162,6 +1181,7 @@ impl App {
         self.m.level.check(self.s.level);
         self.m.lyrics.check(self.s.announce_lyrics);
         self.m.sustain_mode.check(self.s.sustain_toggle);
+        self.m.update_check.check(self.s.update_check);
         self.m.full_paths.check(self.s.tree_full_paths);
         let o = &self.s.synth;
         for (item, on) in self.m.fx.iter().zip([o.reverb_on, o.chorus_on, o.delay_on, o.reverb_from_file]) {
@@ -1345,6 +1365,8 @@ impl App {
             return;
         }
         match id {
+            ID_UPDATE => self.update_start(true),
+            ID_UPDATE_AUTO => self.update_toggle(),
             ID_RESCAN => {
                 self.fill_player_outputs();
                 self.fill_inst_outputs();
@@ -1395,6 +1417,7 @@ impl App {
         self.poll_fonts();
         self.player_tick();
         self.inst_tick();
+        self.update_tick();
         if self.message.as_ref().is_some_and(|(_, t)| t.elapsed() >= Duration::from_secs(8)) {
             self.message = None;
         }
