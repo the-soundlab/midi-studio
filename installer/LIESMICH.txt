@@ -1,4 +1,4 @@
-MIDI Studio 1.1
+MIDI Studio 1.2
 ===============
 
 Barrierefreier MIDI-Player und Instrument für Windows mit eigenem SoundFont-Synthesizer.
@@ -8,7 +8,7 @@ Programm unter Hilfe, Tastenkürzel (F1).
 
 Installation
 ------------
-MidiStudio-Setup-1.1.1.exe führt durch die Einrichtung: Sprache, Lizenz, Art der
+MidiStudio-Setup-1.2.0.exe führt durch die Einrichtung: Sprache, Lizenz, Art der
 Installation, Zielordner mit Optionen. Alle Seiten bestehen aus normalen Windows-
 Steuerelementen in beschrifteten Gruppen; der Fokus steht auf jeder Seite im ersten Feld,
 Weiter ist Alt+W, Zurück Alt+Z.
@@ -21,7 +21,7 @@ Weiter ist Alt+W, Zurück Alt+Z.
   eingetragen; zum Entfernen löschst du einfach den Ordner.
 Ein Zielordner, der Administratorrechte braucht (etwa C:\Programme), geht auch; Windows fragt
 dann um Bestätigung. Das Setup braucht keine installierte Visual-C++-Runtime.
-Für Administratoren: MidiStudio-Setup-1.1.1.exe --silent [--mode install|portable]
+Für Administratoren: MidiStudio-Setup-1.2.0.exe --silent [--mode install|portable]
 [--dir Ordner] [--lang de|en] [--desktop 0|1] [--start-menu 0|1] [--assoc 0|1];
 Uninstall.exe --silent [--remove-settings].
 
