@@ -1506,7 +1506,7 @@ impl App {
         self.announce(text);
     }
 
-    fn set_speed(&mut self, pct: i32) {
+    pub(super) fn set_speed(&mut self, pct: i32) {
         let pct = pct.clamp(25, 400);
         if let Some(seq) = lock(&self.shared).seq.as_mut() {
             seq.speed = pct as f64 / 100.0;
@@ -1518,7 +1518,7 @@ impl App {
         }
     }
 
-    fn set_transpose(&mut self, semis: i32) {
+    pub(super) fn set_transpose(&mut self, semis: i32) {
         let semis = semis.clamp(-24, 24);
         self.s.transpose = semis;
         lock(&self.shared).set_transpose(semis);

@@ -264,6 +264,8 @@ pub struct Settings {
     /// Titel gleich laut spielen (Lautstärkeausgleich)
     pub level: bool,
     pub practice: PracticeOptions,
+    /// Zugewiesene Regler des MIDI-Keyboards
+    pub knobs: Vec<crate::knobs::Knob>,
     pub repeat: RepeatMode,
     pub shuffle: bool,
     pub speed_percent: u32,
@@ -336,6 +338,7 @@ impl Default for Settings {
             mix: Default::default(),
             level: false,
             practice: Default::default(),
+            knobs: Vec::new(),
             repeat: RepeatMode::Off,
             shuffle: false,
             speed_percent: 100,

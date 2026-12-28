@@ -31,6 +31,7 @@ VirtualMIDISynth.
   Samples werden bei Bedarf von der Platte gelesen, das spart Arbeitsspeicher. Hall, Chorus und Delay, auch mit den
   Angaben aus der MIDI-Datei (GS und XG). Interpolation wählbar, Black-MIDI-Modus für sehr dichte Dateien.
 - **Instrument:** Spielen mit der PC-Tastatur oder einem MIDI-Keyboard, mit Reglern für die gängigen MIDI-Effekte.
+  Drehknöpfe und Fader des Keyboards lassen sich Funktionen zuweisen (Lautstärke, Hall, Mixer, Abspielen …).
 - **Track-Editor:** Spuren aufnehmen (auch in Schleife und als Punch-in), quantisieren, Noten eingeben und in einer
   Notenliste bearbeiten, Takte kopieren und einfügen, Metronom, Rückgängig.
 - **Export:** WAV, FLAC und MP3, einzeln oder viele Dateien auf einmal, auf Wunsch jeder MIDI-Kanal als eigene Datei.
@@ -126,6 +127,7 @@ VirtualMIDISynth.
   from disk as needed, which saves memory. Reverb, chorus and delay, also following the settings in the MIDI file (GS
   and XG). Selectable interpolation, Black MIDI mode for very dense files.
 - **Instrument:** play with the computer keyboard or a MIDI keyboard, with controls for the common MIDI effects.
+  Knobs and faders of the keyboard can be assigned to functions (volume, reverb, mixer, playback …).
 - **Track editor:** record tracks (also in a loop and as punch-in), quantize, enter notes and edit them in a note
   list, copy and paste bars, metronome, undo.
 - **Export:** WAV, FLAC and MP3, one file or many at once, optionally every MIDI channel as a separate file.

@@ -4,6 +4,7 @@ use super::*;
 use crate::engine::{inst_send, KEYS, KEYS_DIRTY};
 use crate::gm;
 use crate::keyboard::*;
+use crate::knobs::Take;
 use std::sync::atomic::Ordering;
 use wxdragon::accessible::AccRole;
 
@@ -56,7 +57,7 @@ pub(super) fn default_ccs() -> [u8; 128] {
     c
 }
 
-fn fx_text(f: &Fx, v: i32) -> String {
+pub(super) fn fx_text(f: &Fx, v: i32) -> String {
     match f.cc {
         10 => match v {
             64 => t("Mitte").into(),
@@ -522,6 +523,7 @@ impl App {
     // ---------- Anfangszustand ----------
 
     pub(super) fn inst_init(&mut self) {
+        crate::knobs::ROUTER.set(&self.s.knobs);
         self.fill_inst_outputs();
         self.fill_inputs();
         self.iw.channel.set_selection(self.s.channel as u32);
@@ -577,19 +579,31 @@ impl App {
         }
     }
 
-    fn open_input(&mut self, name: &str) {
+    /// Was mit jeder Nachricht vom MIDI-Eingang geschieht
+    fn input_handler(&self) -> impl Fn(&[u8]) + Send + 'static {
         let shared = self.shared.clone();
         let ports = self.ports.clone();
         let tx = self.in_tx.clone();
         let chan = self.in_channel.clone();
         let keep = self.in_keep.clone();
-        let r = crate::midiio::open_input(name, move |msg| {
+        move |msg: &[u8]| {
             if msg.is_empty() || msg[0] < 0x80 || msg[0] >= 0xF0 {
                 return;
             }
             let n = msg.len().min(3);
             let mut m = [0u8; 3];
             m[..n].copy_from_slice(&msg[..n]);
+            // Zugewiesene Drehknöpfe steuern MIDI Studio, nicht das Instrument
+            if m[0] & 0xF0 == 0xB0 {
+                match crate::knobs::ROUTER.take(m[0] & 0x0F, m[1]) {
+                    Take::Learned => return,
+                    Take::Mapped => {
+                        let _ = tx.send(InMsg::Knob(m[0] & 0x0F, m[1], m[2]));
+                        return;
+                    }
+                    Take::Pass => {}
+                }
+            }
             if !keep.load(Ordering::Relaxed) {
                 m[0] = (m[0] & 0xF0) | chan.load(Ordering::Relaxed);
             }
@@ -604,8 +618,11 @@ impl App {
                 _ => {}
             }
             inst_send(&shared, &ports, &m[..n]);
-        });
-        match r {
+        }
+    }
+
+    fn open_input(&mut self, name: &str) {
+        match crate::midiio::open_input(name, self.input_handler()) {
             Ok(c) => {
                 self.midi_in = Some(c);
                 self.message(&tf!("MIDI-Eingang „{}“ verbunden.", name), false);
@@ -851,7 +868,7 @@ impl App {
         }
     }
 
-    fn set_velocity(&mut self, v: i32, announce: bool) {
+    pub(super) fn set_velocity(&mut self, v: i32, announce: bool) {
         let v = v.clamp(1, 127);
         self.keys.borrow_mut().velocity = v as u8;
         self.s.velocity = v as u8;
@@ -955,7 +972,7 @@ impl App {
         self.set_bank(b, true);
     }
 
-    fn set_fx(&mut self, k: usize, v: i32) {
+    pub(super) fn set_fx(&mut self, k: usize, v: i32) {
         let Some(f) = FX.get(k) else { return };
         let ch = self.s.channel;
         match f.cc {
@@ -1109,6 +1126,7 @@ impl App {
                 self.announce(if on { t("Sustain an") } else { t("Sustain aus") });
             }
             ID_INST_RESET => self.reset_channel(),
+            ID_KNOB_LEARN => self.learn_focused(),
             ID_INST_SUSTAIN_MODE => {
                 let v = !self.s.sustain_toggle;
                 self.set_sustain_mode(v);
@@ -1143,6 +1161,7 @@ impl App {
         let mut cc_changed = false;
         while let Ok(m) = self.in_rx.try_recv() {
             match m {
+                InMsg::Knob(ch, cc, v) => self.knob_moved(ch, cc, v),
                 InMsg::Program(ch, p) => {
                     let (msb, lsb) = self.in_bank[ch as usize];
                     let bank = match msb {
@@ -1173,6 +1192,7 @@ impl App {
                 }
             }
         }
+        self.knob_tick();
         if prog_changed {
             self.refresh_banks();
         }

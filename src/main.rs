@@ -12,6 +12,7 @@ mod export;
 mod gm;
 mod ipc;
 mod keyboard;
+mod knobs;
 mod limiter;
 mod loudness;
 mod midifile;

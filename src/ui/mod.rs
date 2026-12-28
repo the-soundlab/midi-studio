@@ -12,6 +12,7 @@ mod dialogs;
 mod editor;
 mod exporter;
 mod instrument;
+mod knobs;
 mod level;
 mod mixer;
 mod player;
@@ -153,6 +154,8 @@ pub(super) const ID_MIXER_CHANNELS: i32 = 6131;
 pub(super) const ID_LEVEL: i32 = 6132;
 pub(super) const ID_PRACTICE: i32 = 6133;
 pub(super) const ID_PRACTICE_NOTES: i32 = 6134;
+pub(super) const ID_KNOBS: i32 = 6135;
+pub(super) const ID_KNOB_LEARN: i32 = 6136;
 pub(super) const ID_BACKUP_RESTORE: i32 = 6120;
 pub(super) const ID_AUTOSAVE: i32 = 6121;
 /// Nach dem Start: Sicherungen eines abgestürzten Programms anbieten
@@ -247,7 +250,10 @@ Tab verlässt den Spielbereich.
 
 Ein MIDI-Keyboard spielt immer, egal wo der Fokus ist. Anschlag, Sustain-Pedal, Modulationsrad und Pitchbend
 werden weitergegeben; den Pitchbend-Bereich in Halbtönen stellt Alt+P ein. Programm- und Reglerwechsel vom Keyboard
-erscheinen in der Instrumentliste und bei den Effektreglern.";
+erscheinen in der Instrumentliste und bei den Effektreglern.
+Strg+Umschalt+M: Drehknöpfe, Fader und Tasten des Keyboards zuweisen, zum Beispiel an Lautstärke, Tempo, Hall, einen
+Kanal des Mixers oder Abspielen und Pause. Strg+Umschalt+L lernt direkt: zu einem Regler gehen, die Tasten drücken,
+dann den Drehknopf bewegen. Bleibt ein Drehknopf stehen, wird der neue Wert angesagt.";
 
 const HELP_TEXT_EN: &str = "General
 Ctrl+1: MIDI Player tab
@@ -333,7 +339,10 @@ Tab leaves the play area.
 
 A MIDI keyboard always plays, wherever the focus is. Velocity, sustain pedal, modulation wheel and pitch bend
 are passed on; Alt+P sets the pitch bend range in semitones. Program and controller changes from the keyboard
-appear in the instrument list and at the effect sliders.";
+appear in the instrument list and at the effect sliders.
+Ctrl+Shift+M: assign knobs, faders and buttons of the keyboard, for example to volume, tempo, reverb, a mixer channel
+or play and pause. Ctrl+Shift+L learns directly: go to a control, press the keys, then move the knob. When a knob
+comes to rest, the new value is announced.";
 
 pub(super) type AppRc = Rc<RefCell<App>>;
 
@@ -346,6 +355,8 @@ pub(super) enum FontMsg {
 pub(super) enum InMsg {
     Program(u8, u8),
     Cc(u8, u8, u8),
+    /// Zugewiesener Regler: Kanal, Nummer, Stellung
+    Knob(u8, u8, u8),
 }
 
 /// Ergebnis der Hintergrundprüfung
@@ -417,6 +428,7 @@ pub(super) struct App {
     pub loud: crate::loudness::Leveler,
     /// Laufende Übung (Übungsmodus)
     practice: Option<practice::Run>,
+    knob: knobs::State,
     pub timeline: Option<Arc<Timeline>>,
     pub dirty: bool,
     pub undo: Vec<(Song, String)>,
@@ -649,6 +661,8 @@ fn build_menus(frame: &Frame) -> Menus {
     item(&inst, ID_INST_RESET, tl!("Regler des Kanals &zurücksetzen"), "");
     let sustain_mode =
         checkable(&inst, ID_INST_SUSTAIN_MODE, tl!("&Leertaste schaltet Sustain um (statt halten)"), "", ItemKind::Check);
+    item(&inst, ID_KNOBS, tl!("MIDI-&Regler zuweisen …\tCtrl+Shift+M"), tl!("Drehknöpfe und Fader des Keyboards steuern Lautstärke, Hall und mehr"));
+    item(&inst, ID_KNOB_LEARN, tl!("&Drehknopf für diesen Regler lernen\tCtrl+Shift+L"), tl!("Für den Regler, auf dem gerade der Fokus liegt"));
     inst.append_separator();
     item(&inst, ID_REC_TOGGLE, tl!("Auf&nahme starten/beenden\tCtrl+R"), tl!("Nimmt das Gespielte als neue Spur in die geladene Datei auf"));
 
@@ -800,6 +814,7 @@ fn build(args: Vec<PathBuf>) {
         song: None,
         loud: crate::loudness::Leveler::new(),
         practice: None,
+        knob: Default::default(),
         timeline: None,
         dirty: false,
         undo: Vec::new(),
@@ -991,6 +1006,7 @@ pub(super) fn dispatch(rc: &AppRc, frame: Frame, id: i32) {
         ID_GOTO => player::goto_position(rc, frame),
         ID_MIXER_CHANNELS => mixer::mixer_dialog(rc, frame),
         ID_PRACTICE => practice::practice_dialog(rc, frame),
+        ID_KNOBS => knobs::knobs_dialog(rc, frame),
         ID_PLAYLIST_CLEAR => player::clear_playlist(rc, frame),
         ID_PLAYLIST_IMPORT => player::import_dialog(rc, frame),
         ID_PLAYLIST_EXPORT => player::export_playlist(rc, frame),

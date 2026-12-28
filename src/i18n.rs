@@ -20,6 +20,7 @@ mod t_dialogs;
 mod t_editor;
 mod t_exporter;
 mod t_instrument;
+mod t_knobs;
 mod t_main;
 mod t_mixer;
 mod t_player;
@@ -61,6 +62,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     t_editor::PAIRS,
     t_exporter::PAIRS,
     t_instrument::PAIRS,
+    t_knobs::PAIRS,
     t_main::PAIRS,
     t_mixer::PAIRS,
     t_player::PAIRS,
