@@ -21,6 +21,7 @@ mod t_editor;
 mod t_exporter;
 mod t_instrument;
 mod t_main;
+mod t_mixer;
 mod t_player;
 
 static LANG: AtomicU8 = AtomicU8::new(0);
@@ -60,6 +61,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     t_exporter::PAIRS,
     t_instrument::PAIRS,
     t_main::PAIRS,
+    t_mixer::PAIRS,
     t_player::PAIRS,
 ];
 

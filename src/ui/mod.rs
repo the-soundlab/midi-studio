@@ -12,6 +12,7 @@ mod dialogs;
 mod editor;
 mod exporter;
 mod instrument;
+mod mixer;
 mod player;
 mod notelist;
 mod notes;
@@ -143,6 +144,8 @@ pub(super) const ID_SORT_FORMAT: i32 = 6115;
 pub(super) const ID_SORT_ASC: i32 = 6116;
 pub(super) const ID_SORT_DESC: i32 = 6117;
 pub(super) const ID_SORT_ALL: i32 = 6118;
+pub(super) const ID_MIXER: i32 = 6130;
+pub(super) const ID_MIXER_CHANNELS: i32 = 6131;
 pub(super) const ID_BACKUP_RESTORE: i32 = 6120;
 pub(super) const ID_AUTOSAVE: i32 = 6121;
 /// Nach dem Start: Sicherungen eines abgestürzten Programms anbieten
@@ -176,6 +179,9 @@ Strg+H: Zufällige Reihenfolge ein oder aus
 Strg+Umschalt+1 und Strg+Umschalt+2: Punkt A und Punkt B der A-B-Schleife setzen (danach springt die
 Wiedergabe immer wieder von B zurück zu A), Strg+Umschalt+3: Schleife aufheben
 F9 und F8: lauter und leiser, F7: stumm
+Strg+K: Kanalmixer an oder aus, Strg+M: Kanäle einstellen (stumm, solo oder leiser, ohne die Datei zu ändern).
+In der Kanalliste: M stumm, S solo, Plus und Minus lauter und leiser, Leertaste Pause. Der Export nimmt die
+Datei immer ohne Kanalmixer.
 Medientasten der Tastatur funktionieren, solange das Fenster aktiv ist.
 
 Effekte
@@ -253,6 +259,9 @@ Ctrl+H: shuffle on or off
 Ctrl+Shift+1 and Ctrl+Shift+2: set point A and point B of the A-B loop (playback then keeps
 jumping from B back to A), Ctrl+Shift+3: clear the loop
 F9 and F8: volume up and down, F7: mute
+Ctrl+K: channel mixer on or off, Ctrl+M: adjust channels (mute, solo or turn down, without changing the file).
+In the channel list: M mute, S solo, plus and minus louder and softer, space bar pause. Exporting always uses the
+file without the channel mixer.
 The media keys of the keyboard work as long as the window is active.
 
 Effects
@@ -339,6 +348,7 @@ pub(super) struct Menus {
     pub repeat: [MenuItem; 3],
     pub shuffle: MenuItem,
     pub mute: MenuItem,
+    pub mixer: MenuItem,
     pub lyrics: MenuItem,
     pub sustain_mode: MenuItem,
     /// Effekte-Menü: Hall, Chorus, Delay, Angaben aus der Datei
@@ -568,7 +578,15 @@ fn build_menus(frame: &Frame) -> Menus {
     item(&play, ID_VOL_UP, tl!("&Lauter\tF9"), "");
     item(&play, ID_VOL_DOWN, tl!("L&eiser\tF8"), "");
     let mute = checkable(&play, ID_MUTE, tl!("Stu&mm\tF7"), "", ItemKind::Check);
-    item(&play, ID_PANIC, tl!("Alle &Noten aus\tF12"), tl!("Beendet hängende Töne im Player und im Instrument"));
+    let mixer = checkable(
+        &play,
+        ID_MIXER,
+        tl!("&Kanalmixer an\tCtrl+K"),
+        tl!("Schaltet die Einstellungen des Kanalmixers ein oder aus; die Datei bleibt unverändert"),
+        ItemKind::Check,
+    );
+    item(&play, ID_MIXER_CHANNELS, tl!("Kanäle e&instellen …\tCtrl+M"), tl!("Kanäle stumm, solo oder leiser, ohne die Datei zu ändern"));
+    item(&play, ID_PANIC, tl!("Alle N&oten aus\tF12"), tl!("Beendet hängende Töne im Player und im Instrument"));
 
     let effects = Menu::builder().build();
     let fx = [
@@ -630,7 +648,7 @@ fn build_menus(frame: &Frame) -> Menus {
         .append(help, t("&Hilfe"))
         .build();
     frame.set_menu_bar(bar);
-    Menus { repeat, shuffle, mute, lyrics, sustain_mode, fx, full_paths }
+    Menus { repeat, shuffle, mute, mixer, lyrics, sustain_mode, fx, full_paths }
 }
 
 /// Wurde das Programm minimiert gestartet (Verknüpfung, Start-Process -WindowStyle Minimized)?
@@ -928,6 +946,7 @@ pub(super) fn dispatch(rc: &AppRc, frame: Frame, id: i32) {
         ID_EXPORT_WAV => exporter::export_dialog(rc, frame),
         ID_EXPORT_REPORT => exporter::show_report(rc, frame),
         ID_GOTO => player::goto_position(rc, frame),
+        ID_MIXER_CHANNELS => mixer::mixer_dialog(rc, frame),
         ID_PLAYLIST_CLEAR => player::clear_playlist(rc, frame),
         ID_PLAYLIST_IMPORT => player::import_dialog(rc, frame),
         ID_PLAYLIST_EXPORT => player::export_playlist(rc, frame),

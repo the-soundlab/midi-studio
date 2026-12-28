@@ -66,7 +66,7 @@ pub const PAIRS: &[(&str, &str)] = &[
     ("&Lauter\tF9", "Volume &Up\tF9"),
     ("L&eiser\tF8", "Volume &Down\tF8"),
     ("Stu&mm\tF7", "&Mute\tF7"),
-    ("Alle &Noten aus\tF12", "All Notes &Off\tF12"),
+    ("Alle N&oten aus\tF12", "All Notes &Off\tF12"),
     ("Beendet hängende Töne im Player und im Instrument", "Ends stuck notes in the player and in the instrument"),
     // Untermenü A-B-Schleife (A B H / A B C), im Wiedergabe-Menü unter B
     ("A-&B-Schleife", "A-&B Loop"),

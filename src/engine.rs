@@ -32,7 +32,46 @@ impl Output {
     }
 }
 
+/// Kanalmixer des Players: wirkt nur auf die Wiedergabe, nie auf die Datei
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct ChannelMix {
+    pub on: bool,
+    /// Lautstärke je Kanal in Prozent
+    pub level: [u8; 16],
+    pub mute: [bool; 16],
+    pub solo: [bool; 16],
+}
+
+impl Default for ChannelMix {
+    fn default() -> Self {
+        ChannelMix { on: false, level: [100; 16], mute: [false; 16], solo: [false; 16] }
+    }
+}
+
+impl ChannelMix {
+    /// Wäre der Kanal nach Stumm und Solo zu hören (ohne den Hauptschalter)?
+    pub fn audible(&self, ch: usize) -> bool {
+        if self.solo.contains(&true) {
+            self.solo[ch]
+        } else {
+            !self.mute[ch]
+        }
+    }
+
+    /// Reglerstellung 0..1; die Lautstärke fällt mit ihrem Quadrat, wie beim Lautstärkeregler
+    fn factor(&self, ch: usize) -> f32 {
+        match self.on {
+            false => 1.0,
+            true if self.audible(ch) => self.level[ch].min(100) as f32 / 100.0,
+            true => 0.0,
+        }
+    }
+}
+
 pub struct Engine {
+    /// Kanalmixer des Players
+    mix: ChannelMix,
     /// Abtastrate des Audiogeräts
     pub sr: f32,
     /// Gewünschte Abtastrate des Synthesizers (0 = wie das Audiogerät) und die wirksame
@@ -150,6 +189,7 @@ impl Engine {
         let mut inst = Synth::new(sr, fonts.clone());
         inst.set_live(true);
         Engine {
+            mix: ChannelMix::default(),
             sr,
             synth_rate: 0,
             synth_sr: sr,
@@ -481,13 +521,20 @@ impl Engine {
         }
     }
 
-    /// Wirksamer Lautstärkefaktor für einen MIDI-Ausgang
-    fn port_scale(&self) -> f32 {
-        if self.muted {
-            0.0
-        } else {
-            self.volume.clamp(0.0, 1.0)
+    /// Wirksamer Lautstärkefaktor je Kanal für einen MIDI-Ausgang
+    fn port_scale(&self) -> [f32; 16] {
+        let all = if self.muted { 0.0 } else { self.volume.clamp(0.0, 1.0) };
+        std::array::from_fn(|c| all * self.mix.factor(c))
+    }
+
+    /// Kanalmixer des Players übernehmen; wirkt sofort, auch auf klingende Töne
+    pub fn set_mix(&mut self, mix: ChannelMix, ports: &PortHub) {
+        self.mix = mix;
+        for c in 0..16 {
+            let f = self.mix.factor(c);
+            self.player.set_channel_mix(c, f * f);
         }
+        self.apply_port_volume(ports);
     }
 
     /// Bereitet Player-Nachrichten für einen MIDI-Ausgang vor. Ein externer Synthesizer
@@ -502,14 +549,13 @@ impl Engine {
                 Out::Short(d, 2) if d[0] & 0xF0 == 0xB0 && d[1] == 7 => {
                     let ch = (d[0] & 0x0F) as usize;
                     self.port_cc7[ch] = d[2];
-                    d[2] = scale_cc7(d[2], scale);
+                    d[2] = scale_cc7(d[2], scale[ch]);
                 }
                 Out::SysEx(s) if is_reset_sysex(s) => {
                     // Ein Reset setzt die Kanallautstärke im Gerät auf 100 zurück
                     self.port_cc7 = [100; 16];
-                    if scale < 1.0 {
-                        let v = scale_cc7(100, scale);
-                        buf.splice(i + 1..i + 1, (0..16u8).map(|c| Out::Short([0xB0 | c, 7, v], 2)));
+                    if scale.iter().any(|&s| s < 1.0) {
+                        buf.splice(i + 1..i + 1, (0..16u8).map(|c| Out::Short([0xB0 | c, 7, scale_cc7(100, scale[c as usize])], 2)));
                         i += 16;
                     }
                 }
@@ -524,7 +570,7 @@ impl Engine {
         if let Output::Port(n) = &self.player_out {
             let scale = self.port_scale();
             for (c, &v) in self.port_cc7.iter().enumerate() {
-                ports.send(n, &[0xB0 | c as u8, 7, scale_cc7(v, scale)]);
+                ports.send(n, &[0xB0 | c as u8, 7, scale_cc7(v, scale[c])]);
             }
         }
     }
@@ -1142,6 +1188,61 @@ mod tests {
         assert!(is_reset_sysex(&[0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7F, 0x00, 0x41, 0xF7]));
         assert!(is_reset_sysex(&[0xF0, 0x43, 0x10, 0x4C, 0x00, 0x00, 0x7E, 0x00, 0xF7]));
         assert!(!is_reset_sysex(&[0xF0, 0x43, 0x10, 0x4C, 0x02, 0x01, 0x00, 0x01, 0xF7]));
+    }
+
+    /// Kanalmixer: stumm, solo und leiser je Kanal, mit eingebautem Synthesizer und MIDI-Ausgang
+    #[test]
+    fn channel_mixer_changes_only_its_channels() {
+        use crate::synth::fontset::SoundFontEntry;
+        use crate::testutil::{write_sf2, Sf2Zone};
+        let hub = PortHub::default();
+        let mut m = ChannelMix { on: true, ..Default::default() };
+        m.level[2] = 50;
+        m.mute[3] = true;
+
+        // MIDI-Ausgang: über die Kanallautstärke, auch nach einem Reset im Lied
+        let mut e = engine(1.0);
+        e.set_mix(m.clone(), &hub);
+        let song = |v| (1..4u8).map(|c| Out::Short([0xB0 | c, 7, v], 2)).collect::<Vec<_>>();
+        let mut buf = song(100);
+        e.prepare_port(&mut buf);
+        assert_eq!(cc7(&buf), [(1, 100), (2, 50), (3, 0)]);
+        let mut buf = vec![Out::SysEx(Arc::from(&[0xF0u8, 0x7E, 0x7F, 0x09, 0x01, 0xF7][..]))];
+        e.prepare_port(&mut buf);
+        assert_eq!(cc7(&buf)[1..4], [(1, 100), (2, 50), (3, 0)]);
+        assert_eq!(e.port_cc7[3], 100, "gemerkt wird der Wert des Lieds");
+
+        // Eingebauter Synthesizer: jeder Kanal einzeln gemessen
+        let dir = crate::testutil::test_dir("engine-mixer");
+        let sample: Vec<i16> = (0..44_000).map(|i| ((i % 100) as i16 - 50) * 200).collect();
+        write_sf2(&dir.join("t.sf2"), &[sample], &[(0, 0, vec![Sf2Zone { sample: 0, keys: (0, 127), gens: vec![] }])]);
+        let fonts = Arc::new(FontSet::load(&[SoundFontEntry::new(dir.join("t.sf2"))], |_, _, _| {}));
+        let level = |mix: &ChannelMix, ch: u8| {
+            let mut s = Synth::new(48000.0, fonts.clone());
+            s.set_blocking_load(true);
+            let mut e = Engine::new(fonts.clone());
+            e.player = s;
+            e.set_mix(mix.clone(), &hub);
+            // Der Mixer übersteht den Reset beim Laden eines Lieds
+            e.player.reset(crate::synth::SysMode::Gm);
+            e.player.midi(&[0xB0 | ch, 91, 0]);
+            e.player.midi(&[0x90 | ch, 60, 100]);
+            let (mut l, mut r) = (vec![0f32; 4800], vec![0f32; 4800]);
+            e.player.render(&mut l, &mut r);
+            l[2400..].iter().fold(0f32, |a, v| a.max(v.abs()))
+        };
+        let plain = level(&ChannelMix::default(), 1);
+        assert!(plain > 0.001, "Ton zu hören: {plain}");
+        assert!((level(&m, 1) / plain - 1.0).abs() < 1e-3, "nicht eingestellter Kanal unverändert");
+        assert!((level(&m, 2) / plain - 0.25).abs() < 1e-3, "50 Prozent: Quadrat wie beim Lautstärkeregler");
+        assert_eq!(level(&m, 3), 0.0, "stumm");
+        // Solo: nur dieser Kanal, auch wenn er stumm geschaltet ist
+        m.solo[3] = true;
+        assert_eq!((level(&m, 1), level(&m, 2)), (0.0, 0.0));
+        assert!((level(&m, 3) / plain - 1.0).abs() < 1e-3);
+        // Ausgeschaltet: alles wie ohne Mixer
+        m.on = false;
+        assert!((1..4).all(|c| (level(&m, c) / plain - 1.0).abs() < 1e-3));
     }
 
     fn render(e: &mut Engine, frames: usize) {

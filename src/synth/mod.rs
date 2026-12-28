@@ -61,6 +61,8 @@ pub struct Channel {
     held: [(u8, f64); 128],
     tremolo_phase: f32,
     phaser: Phaser,
+    /// Kanalmixer des Players; bleibt bei jedem Reset
+    mix: f32,
 }
 
 impl Channel {
@@ -88,6 +90,7 @@ impl Channel {
             held: [(0, 0.0); 128],
             tremolo_phase: 0.0,
             phaser: Phaser::default(),
+            mix: 1.0,
         };
         c.reset_controllers_full();
         c
@@ -139,6 +142,7 @@ impl Channel {
             pb_range: self.pb_range,
             pb_set: self.pb_set,
             tuning: self.fine_tune + self.coarse_tune * 100.0,
+            mix: self.mix,
         }
     }
 
@@ -1244,9 +1248,15 @@ impl Synth {
                 c.bank_msb = 127;
             }
             c.tremolo_phase = self.channels[ch].tremolo_phase;
+            c.mix = self.channels[ch].mix;
             self.channels[ch] = c;
             self.resolve_preset(ch);
         }
+    }
+
+    /// Verstärkung eines Kanals aus dem Kanalmixer; gilt samt Hall-, Chorus- und Delay-Anteil
+    pub fn set_channel_mix(&mut self, ch: usize, gain: f32) {
+        self.channels[ch].mix = gain;
     }
 
     /// Sofortige Stille

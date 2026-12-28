@@ -22,6 +22,8 @@ pub(crate) struct PlayerW {
     pub vol: Slider,
     pub tempo: SpinCtrl,
     pub transpose: SpinCtrl,
+    pub mixer: CheckBox,
+    pub channels: Button,
     pub search: TextCtrl,
     pub tree: TreeCtrl,
     pub info: TextCtrl,
@@ -167,6 +169,8 @@ pub(super) fn build(nb: &Notebook, s: &Settings) -> (PlayerW, Panel) {
     let tempo = SpinCtrl::builder(&panel).with_range(25, 400).with_initial_value(s.speed_percent as i32).build();
     let transpose_label = label(t("T&ransponieren (Halbtöne):"));
     let transpose = SpinCtrl::builder(&panel).with_range(-24, 24).with_initial_value(s.transpose).build();
+    let mixer = CheckBox::builder(&panel).with_label(t("Kanal&mixer an")).with_value(s.mix.on).build();
+    let channels = Button::builder(&panel).with_label(t("Ka&näle einstellen …")).build();
 
     let search_label = label(t("&Suchen:"));
     let search = TextCtrl::builder(&panel).build();
@@ -219,6 +223,8 @@ pub(super) fn build(nb: &Notebook, s: &Settings) -> (PlayerW, Panel) {
     opts.add(&tempo, 0, lf, dip(16));
     opts.add(&transpose_label, 0, lf, dip(4));
     opts.add(&transpose, 0, lf, dip(16));
+    opts.add(&mixer, 0, lf, dip(6));
+    opts.add(&channels, 0, lf, 0);
     root.add_sizer(&opts, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Bottom, dip(8));
 
     let body = BoxSizer::builder(Orientation::Horizontal).build();
@@ -250,6 +256,8 @@ pub(super) fn build(nb: &Notebook, s: &Settings) -> (PlayerW, Panel) {
         vol,
         tempo,
         transpose,
+        mixer,
+        channels,
         search,
         tree,
         info,
@@ -267,6 +275,7 @@ pub(super) fn bind(rc: &AppRc, frame: Frame) {
         (w.buttons[B_STOP], ID_STOP),
         (w.buttons[B_NEXT], ID_NEXT),
         (w.buttons[B_EDITOR], ID_EDITOR),
+        (w.channels, ID_MIXER_CHANNELS),
     ];
     for (b, id) in ids {
         let h = rc.clone();
@@ -320,6 +329,12 @@ pub(super) fn bind(rc: &AppRc, frame: Frame) {
         w.transpose.on_value_changed(move |e| {
             let v = e.get_value();
             with(&h, |a| a.set_transpose(v));
+        });
+        // Den neuen Zustand meldet das Kontrollkästchen selbst
+        let h = rc.clone();
+        w.mixer.on_toggled(move |e| {
+            let v = e.is_checked();
+            with(&h, |a| a.set_mix(|m| m.on = v));
         });
     }
     {
@@ -684,6 +699,8 @@ impl App {
         self.s.playlist = self.entries.iter().map(|e| e.path.clone()).collect();
         self.s.playlist_roots = Some(self.roots.clone());
         self.set_volume_pct((self.s.volume * 100.0).round() as i32, false);
+        lock(&self.shared).set_mix(self.s.mix.clone(), &self.ports);
+        self.sync_mixer();
         if !args.is_empty() {
             // SoundFonts und .vmssf-Listen in die SoundFont-Liste, alles andere abspielen
             self.dropped(args.to_vec(), true);
@@ -2046,7 +2063,7 @@ impl App {
                     ),
                     _ => tf!("Keine Wiedergabe. {} Dateien in der Wiedergabeliste.", visible(&self.entries)),
                 };
-                let text = format!("{text}{}", self.loop_and_fx_info());
+                let text = format!("{text}{}{}", self.loop_and_fx_info(), self.mixer_info());
                 self.announce(&text);
             }
             ID_LOOP_A | ID_LOOP_B | ID_LOOP_CLEAR => self.loop_command(id),
@@ -2086,6 +2103,7 @@ impl App {
                 self.m.mute.check(muted);
                 self.announce(if muted { t("Stumm") } else { t("Ton an") });
             }
+            ID_MIXER => self.toggle_mixer(),
             ID_UNDO => self.undo(),
             ID_SAVE => {
                 if self.song.is_some() {

@@ -426,6 +426,11 @@ impl TrackStats {
         Some((ch, tick, parts.at(ch, tick)))
     }
 
+    /// Tick der ersten Note auf einem Kanal
+    pub fn first_note(&self, ch: u8) -> Option<u64> {
+        self.first_note[ch as usize & 15]
+    }
+
     pub fn channel_list(&self) -> Vec<u8> {
         (0..16).filter(|c| self.channels & (1 << c) != 0).collect()
     }

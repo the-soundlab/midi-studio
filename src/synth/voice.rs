@@ -20,6 +20,8 @@ pub struct ChanCtl<'a> {
     pub pb_set: bool,
     /// Feinstimmung + Grobstimmung des Kanals in Cent
     pub tuning: f32,
+    /// Verstärkung aus dem Kanalmixer des Players (1 = unverändert)
+    pub mix: f32,
 }
 
 fn norm7(v: u8) -> f32 {
@@ -671,7 +673,7 @@ impl Voice {
 
         // Verstärkung (Dämpfung in cB, Tremolo des Mod-LFO)
         let atten = gk[g::ATTENUATION] + mod_lfo * gk[g::MOD_LFO_TO_VOL];
-        let gain = self.memo_gain.get(atten, |a| 10f64.powf(-a.clamp(-200.0, 1440.0) as f64 / 200.0)) as f32 * self.region_gain * self.rt_gain;
+        let gain = self.memo_gain.get(atten, |a| 10f64.powf(-a.clamp(-200.0, 1440.0) as f64 / 200.0)) as f32 * self.region_gain * self.rt_gain * ctl.mix;
         let g0 = if self.gain_prev < 0.0 { gain } else { self.gain_prev };
         self.gain_prev = gain;
         let g_inc = (gain - g0) / n as f32;
