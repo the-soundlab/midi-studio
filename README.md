@@ -25,7 +25,8 @@ VirtualMIDISynth.
 - **Player:** MID, MIDI, KAR, RMI, SMF, MUS (Doom) und XMI (Miles), auch direkt aus ZIP-Archiven. Wiedergabeliste
   als Baum mit Ordnern, Suche und Sortieren; Import und Export als M3U8. Tempo, Transponieren, A-B-Schleife,
   Liedtext. Kanalmixer: Kanäle stumm, solo oder leiser, ohne die Datei zu ändern. Lautstärkeausgleich zwischen den
-  Titeln.
+  Titeln. Übungsmodus: eine Spur selbst spielen, das Lied wartet auf die richtigen Töne und wird Schritt für Schritt
+  schneller.
 - **Synthesizer:** SF2, SF3 und SFZ, bis zu 50 SoundFonts übereinander, Listen von VirtualMIDISynth (`.vmssf`).
   Samples werden bei Bedarf von der Platte gelesen, das spart Arbeitsspeicher. Hall, Chorus und Delay, auch mit den
   Angaben aus der MIDI-Datei (GS und XG). Interpolation wählbar, Black-MIDI-Modus für sehr dichte Dateien.
@@ -119,7 +120,8 @@ VirtualMIDISynth.
 
 - **Player:** MID, MIDI, KAR, RMI, SMF, MUS (Doom) and XMI (Miles), also straight from ZIP archives. Playlist as a
   tree with folders, search and sorting; import and export as M3U8. Tempo, transpose, A-B loop, lyrics. Channel
-  mixer: mute, solo or turn down channels without changing the file. Equal loudness across tracks.
+  mixer: mute, solo or turn down channels without changing the file. Equal loudness across tracks. Practice
+  mode: play one track yourself, the song waits for the right notes and gets faster step by step.
 - **Synthesizer:** SF2, SF3 and SFZ, up to 50 layered SoundFonts, VirtualMIDISynth lists (`.vmssf`). Samples are read
   from disk as needed, which saves memory. Reverb, chorus and delay, also following the settings in the MIDI file (GS
   and XG). Selectable interpolation, Black MIDI mode for very dense files.

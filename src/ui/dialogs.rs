@@ -39,6 +39,57 @@ pub(super) fn spin(parent: &dyn WxWidget, min: i32, max: i32, v: i32) -> SpinCtr
     SpinCtrl::builder(parent).with_range(min, max).with_initial_value(v.clamp(min, max)).build()
 }
 
+/// Zweispaltiges Formular: Beschriftung und Feld paarweise, damit der Bildschirmleser sie zuordnet
+pub(super) struct Form {
+    pub dlg: Dialog,
+    grid: FlexGridSizer,
+}
+
+impl Form {
+    pub fn new(parent: &dyn WxWidget, title: &str) -> Form {
+        let dlg = dialog(parent, title);
+        let grid = FlexGridSizer::builder(0, 2).with_hgap(dlg.from_dip_int(8)).with_vgap(dlg.from_dip_int(6)).build();
+        grid.add_growable_col(1, 1);
+        Form { dlg, grid }
+    }
+
+    pub fn label(&self, text: &str) {
+        let l = StaticText::builder(&self.dlg).with_label(text).build();
+        self.grid.add(&l, 0, SizerFlag::AlignCenterVertical, 0);
+    }
+
+    /// Feld zur letzten Beschriftung
+    pub fn field<W: WxWidget>(&self, w: &W) {
+        self.grid.add(w, 1, SizerFlag::Expand, 0);
+    }
+
+    pub fn spin(&self, text: &str, min: i32, max: i32, v: i32) -> SpinCtrl {
+        self.label(text);
+        let s = spin(&self.dlg, min, max, v);
+        self.field(&s);
+        s
+    }
+
+    /// Zeigt das Formular, auf Wunsch mit Erklärung darüber und Kästchen darunter; `true` bei OK
+    pub fn run(&self, intro: Option<&str>, extra: &[CheckBox], ok: &str, focus: &dyn WxWidget) -> bool {
+        let dip = |v: i32| self.dlg.from_dip_int(v);
+        let root = BoxSizer::builder(Orientation::Vertical).build();
+        if let Some(text) = intro {
+            let s = StaticText::builder(&self.dlg).with_label(text).build();
+            s.wrap(dip(520));
+            root.add(&s, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, dip(10));
+        }
+        root.add_sizer(&self.grid, 0, SizerFlag::Expand | SizerFlag::All, dip(10));
+        for c in extra {
+            root.add(c, 0, SizerFlag::Left | SizerFlag::Right | SizerFlag::Bottom, dip(10));
+        }
+        root.add_sizer(&button_row(self.dlg, Some(ok), t("Abbrechen")), 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Bottom, dip(10));
+        finish(self.dlg, root);
+        focus.set_focus();
+        self.dlg.show_modal() == ID_OK
+    }
+}
+
 pub(super) fn announce_in(dlg: &Dialog, text: &str) {
     a11y::announce(dlg.get_handle(), text);
 }

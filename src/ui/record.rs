@@ -66,6 +66,7 @@ impl App {
             self.message(t("Zuerst eine MIDI-Datei laden oder im Track-Editor mit Strg+N eine neue anlegen."), true);
             return;
         }
+        self.end_practice(false);
         let ports = self.ports.clone();
         let started = lock(&self.shared).start_recording(self.s.rec_count_in, self.s.rec_metronome, self.s.rec_punch, &ports);
         let Some(plan) = started else { return };

@@ -39,6 +39,8 @@ pub struct Sequencer {
     loop_due: bool,
     /// Während einer Aufnahme: läuft über das Ende des Lieds hinaus weiter
     pub open_end: bool,
+    /// Übungsmodus: eine Spur schweigt, das Lied wartet auf ihre Töne
+    pub practice: Option<crate::practice::Practice>,
 }
 
 impl Sequencer {
@@ -59,6 +61,14 @@ impl Sequencer {
             ab: None,
             loop_due: false,
             open_end: false,
+            practice: None,
+        }
+    }
+
+    /// Übungsmodus: Taste des Instruments
+    pub fn practice_key(&mut self, key: u8) {
+        if let Some(p) = self.practice.as_mut().filter(|_| self.playing) {
+            p.key(key, self.pos, self.speed, self.transpose);
         }
     }
 
@@ -74,6 +84,9 @@ impl Sequencer {
             return false;
         }
         let Some((a, _)) = self.ab_range() else { return false };
+        if let Some(p) = &mut self.practice {
+            p.finish_pass();
+        }
         self.seek(a, out);
         true
     }
@@ -84,7 +97,9 @@ impl Sequencer {
 
     fn audible(&self, track: u16) -> bool {
         let t = track as usize;
-        if self.solo.iter().any(|&s| s) {
+        if self.practice.as_ref().is_some_and(|p| p.track == track) {
+            false
+        } else if self.solo.iter().any(|&s| s) {
             self.solo.get(t).copied().unwrap_or(false)
         } else {
             !self.mute.get(t).copied().unwrap_or(false)
@@ -110,6 +125,14 @@ impl Sequencer {
         }
         let before = self.pos;
         self.pos += dt * self.speed;
+        // Übungsmodus: vor dem nächsten Ton stehen bleiben, bis er gespielt ist
+        let mut held = false;
+        if let Some(p) = &mut self.practice {
+            if let Some(t) = p.limit().filter(|&t| self.pos >= t) {
+                (self.pos, held) = (t.max(before), true);
+            }
+            p.waiting = held;
+        }
         // A-B-Schleife: nur bis B spielen, danach springt `loop_jump` zu A
         let mut limit = self.pos;
         if let Some((_, b)) = self.ab_range() {
@@ -118,7 +141,8 @@ impl Sequencer {
             }
         }
         let tl = self.timeline.clone();
-        while self.next < tl.events.len() && (tl.events[self.next].time < limit || !self.loop_due && tl.events[self.next].time <= limit) {
+        let whole = !self.loop_due && !held;
+        while self.next < tl.events.len() && (tl.events[self.next].time < limit || whole && tl.events[self.next].time <= limit) {
             let e = &tl.events[self.next];
             self.next += 1;
             self.dispatch(&tl, e.track, &e.kind, out, false);
@@ -126,9 +150,12 @@ impl Sequencer {
                 at.resize(out.len(), ((e.time - before) / self.speed).clamp(0.0, dt));
             }
         }
-        if !self.loop_due && !self.open_end && self.next >= tl.events.len() && self.pos >= tl.duration {
+        if whole && !self.open_end && self.next >= tl.events.len() && self.pos >= tl.duration {
             self.playing = false;
             self.ended = true;
+            if let Some(p) = &mut self.practice {
+                p.finish_pass();
+            }
             self.release_all(out);
         }
     }
@@ -239,6 +266,9 @@ impl Sequencer {
         self.pos = t;
         self.ended = false;
         self.loop_due = false;
+        if let Some(p) = &mut self.practice {
+            p.reposition(t);
+        }
     }
 
     pub fn take_lyrics(&mut self) -> Vec<String> {

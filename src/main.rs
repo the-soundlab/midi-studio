@@ -18,6 +18,7 @@ mod midifile;
 mod midiio;
 mod playlist;
 mod playtree;
+mod practice;
 mod recorder;
 mod sequencer;
 mod settings;

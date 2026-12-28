@@ -641,11 +641,13 @@ impl Engine {
         old.release_all(&mut out);
         let (pos, playing, speed, transpose) = (old.pos, old.playing, old.speed, old.transpose);
         let (mute, solo, ab) = (old.mute.clone(), old.solo.clone(), old.ab);
+        let practice = old.practice.take();
         self.route_player(&out, ports);
         let mut seq = Sequencer::new(tl);
         seq.speed = speed;
         seq.transpose = transpose;
         seq.ab = ab;
+        seq.practice = practice.and_then(|p| p.rebuild(&seq.timeline));
         for (i, m) in mute.into_iter().enumerate().take(seq.mute.len()) {
             seq.mute[i] = m;
         }
@@ -1007,6 +1009,28 @@ impl Engine {
         self.route_player(&out, ports);
     }
 
+    /// Übungsmodus für eine Spur beginnen, an der aktuellen Stelle oder am Anfang der
+    /// A-B-Schleife. `false`: kein Lied oder keine Noten in der Spur
+    pub fn start_practice(&mut self, track: usize, any_octave: bool, ports: &PortHub) -> bool {
+        let Some(seq) = self.seq.as_mut() else { return false };
+        seq.practice = crate::practice::Practice::new(&seq.timeline, track as u16, any_octave);
+        if seq.practice.is_none() {
+            return false;
+        }
+        let t = match seq.ab {
+            Some((a, b)) if b > a + 0.1 && !(a..b).contains(&seq.pos) => a,
+            _ if seq.ended || seq.pos >= seq.duration() => 0.0,
+            _ => seq.pos,
+        };
+        self.seek(t, ports);
+        true
+    }
+
+    /// `false`: es lief keine Übung
+    pub fn end_practice(&mut self) -> bool {
+        self.seq.as_mut().is_some_and(|s| s.practice.take().is_some())
+    }
+
     /// Ziel des Instruments. Über einen MIDI-Ausgang lädt der interne Synthesizer nichts vorab.
     pub fn set_inst_out(&mut self, out: Output) {
         let internal = out == Output::Internal;
@@ -1068,6 +1092,11 @@ fn inst_route(shared: &Shared, ports: &PortHub, msg: &[u8], take: bool) {
         let mut e = lock(shared);
         if let Some(rec) = e.rec.as_mut().filter(|_| take) {
             rec.push(Instant::now(), msg);
+        }
+        if let (Some(seq), &[st, k, v, ..]) = (e.seq.as_mut().filter(|_| take), msg) {
+            if st & 0xF0 == 0x90 && v > 0 {
+                seq.practice_key(k);
+            }
         }
         if let (Some(tap), &[st, k, v, ..]) = (e.step_tap.as_mut().filter(|_| take), msg) {
             if matches!(st & 0xF0, 0x80 | 0x90) {

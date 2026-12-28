@@ -4,7 +4,7 @@
 //! Zeile ist ein Wert (Position, Wert, Kanal); bedient wird die Liste wie die Notenliste. „Rampe“
 //! schreibt einen gleichmäßigen Verlauf von einem Wert zum anderen.
 
-use super::dialogs::{announce_in, button_row, dialog, finish, spin};
+use super::dialogs::{announce_in, dialog, finish, Form};
 use super::notes::{len_ticks, Bars, LENGTHS};
 use super::*;
 use crate::midifile::{cc_name, EvData, TEvent, Track};
@@ -290,55 +290,14 @@ fn command_of(key: i32, ctrl: bool, shift: bool, alt: bool) -> Option<i32> {
     })
 }
 
-/// Zweispaltiges Formular: Beschriftung und Feld paarweise, damit der Bildschirmleser sie zuordnet
-struct Form {
-    dlg: Dialog,
-    grid: FlexGridSizer,
-}
-
-impl Form {
-    fn new(parent: &Dialog, title: &str) -> Form {
-        let dlg = dialog(parent, title);
-        let grid = FlexGridSizer::builder(0, 2).with_hgap(dlg.from_dip_int(8)).with_vgap(dlg.from_dip_int(6)).build();
-        grid.add_growable_col(1, 1);
-        Form { dlg, grid }
-    }
-
-    fn label(&self, text: &str) {
-        let l = StaticText::builder(&self.dlg).with_label(text).build();
-        self.grid.add(&l, 0, SizerFlag::AlignCenterVertical, 0);
-    }
-
-    fn spin(&self, text: &str, min: i32, max: i32, v: i32) -> SpinCtrl {
-        self.label(text);
-        let s = spin(&self.dlg, min, max, v);
-        self.grid.add(&s, 1, SizerFlag::Expand, 0);
-        s
-    }
-
-    /// Takt, Schlag und Ticks
-    fn position(&self, labels: [&str; 3], tick: u64, bars: &Bars, ppq: u64) -> [SpinCtrl; 3] {
-        let (bar, beat, off) = bars.split(tick);
-        [
-            self.spin(labels[0], 1, 99_999, bar as i32),
-            self.spin(labels[1], 1, 64, beat as i32),
-            self.spin(labels[2], 0, (ppq * 4) as i32, off as i32),
-        ]
-    }
-
-    /// Zeigt das Formular; `true` bei OK
-    fn run(&self, extra: Option<&CheckBox>, focus: &SpinCtrl) -> bool {
-        let dip = |v: i32| self.dlg.from_dip_int(v);
-        let root = BoxSizer::builder(Orientation::Vertical).build();
-        root.add_sizer(&self.grid, 0, SizerFlag::Expand | SizerFlag::All, dip(10));
-        if let Some(c) = extra {
-            root.add(c, 0, SizerFlag::Left | SizerFlag::Right | SizerFlag::Bottom, dip(10));
-        }
-        root.add_sizer(&button_row(self.dlg, Some("OK"), t("Abbrechen")), 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Bottom, dip(10));
-        finish(self.dlg, root);
-        focus.set_focus();
-        self.dlg.show_modal() == ID_OK
-    }
+/// Felder für Takt, Schlag und Ticks
+fn position(f: &Form, labels: [&str; 3], tick: u64, bars: &Bars, ppq: u64) -> [SpinCtrl; 3] {
+    let (bar, beat, off) = bars.split(tick);
+    [
+        f.spin(labels[0], 1, 99_999, bar as i32),
+        f.spin(labels[1], 1, 64, beat as i32),
+        f.spin(labels[2], 0, (ppq * 4) as i32, off as i32),
+    ]
 }
 
 fn tick_of(p: &[SpinCtrl; 3], bars: &Bars) -> u64 {
@@ -348,11 +307,11 @@ fn tick_of(p: &[SpinCtrl; 3], bars: &Bars) -> u64 {
 /// Formular für einen Wert (Bearbeiten und Neu)
 fn point_form(parent: &Dialog, title: &str, kind: Kind, p: Point, bars: &Bars, ppq: u64) -> Option<Point> {
     let f = Form::new(parent, title);
-    let pos = f.position([t("&Takt:"), t("&Schlag:"), t("Ti&cks nach dem Schlag:")], p.tick, bars, ppq);
+    let pos = position(&f, [t("&Takt:"), t("&Schlag:"), t("Ti&cks nach dem Schlag:")], p.tick, bars, ppq);
     let (lo, hi) = kind.range();
     let val = f.spin(t("&Wert:"), lo, hi, p.val);
     let ch = f.spin(t("&Kanal:"), 1, 16, p.ch as i32 + 1);
-    let new = f.run(None, &val).then(|| Point { tick: tick_of(&pos, bars), ch: (ch.value() - 1).clamp(0, 15) as u8, val: val.value().clamp(lo, hi) });
+    let new = f.run(None, &[], "OK", &val).then(|| Point { tick: tick_of(&pos, bars), ch: (ch.value() - 1).clamp(0, 15) as u8, val: val.value().clamp(lo, hi) });
     f.dlg.destroy();
     new
 }
@@ -361,9 +320,9 @@ fn point_form(parent: &Dialog, title: &str, kind: Kind, p: Point, bars: &Bars, p
 fn ramp_form(parent: &Dialog, kind: Kind, a: Point, b: Point, bars: &Bars, ppq: u64) -> Option<(Point, Point, u64, bool)> {
     let f = Form::new(parent, &tf!("Rampe – {}", kind.name()));
     let (lo, hi) = kind.range();
-    let from = f.position([t("&Von Takt:"), t("S&chlag (Anfang):"), t("Tick&s (Anfang):")], a.tick, bars, ppq);
+    let from = position(&f, [t("&Von Takt:"), t("S&chlag (Anfang):"), t("Tick&s (Anfang):")], a.tick, bars, ppq);
     let v0 = f.spin(t("&Wert am Anfang:"), lo, hi, a.val);
-    let to = f.position([t("&bis Takt:"), t("Schla&g (Ende):"), t("T&icks (Ende):")], b.tick, bars, ppq);
+    let to = position(&f, [t("&bis Takt:"), t("Schla&g (Ende):"), t("T&icks (Ende):")], b.tick, bars, ppq);
     let v1 = f.spin(t("W&ert am Ende:"), lo, hi, b.val);
     let ch = f.spin(t("&Kanal:"), 1, 16, a.ch as i32 + 1);
     f.label(t("&Abstand der Werte:"));
@@ -371,10 +330,10 @@ fn ramp_form(parent: &Dialog, kind: Kind, a: Point, b: Point, bars: &Bars, ppq: 
     items.extend(LENGTHS.iter().map(|&(l, _, _)| t(l).to_string()));
     let step = Choice::builder(&f.dlg).with_choices(items).build();
     step.set_selection(0);
-    f.grid.add(&step, 1, SizerFlag::Expand, 0);
+    f.field(&step);
     let replace = CheckBox::builder(&f.dlg).with_label(t("Vo&rhandene Werte im Bereich ersetzen")).build();
     replace.set_value(true);
-    let result = f.run(Some(&replace), &from[0]).then(|| {
+    let result = f.run(None, &[replace], "OK", &from[0]).then(|| {
         let ch = (ch.value() - 1).clamp(0, 15) as u8;
         let step = match step.get_selection().unwrap_or(0) as usize {
             0 => (ppq / 48).max(1),

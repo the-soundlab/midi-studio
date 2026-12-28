@@ -823,7 +823,7 @@ impl App {
 
     // ---------- Einstellungen ändern ----------
 
-    fn set_channel(&mut self, ch: u8, announce: bool) {
+    pub(super) fn set_channel(&mut self, ch: u8, announce: bool) {
         let ch = ch.min(15);
         self.keys.borrow_mut().change_channel(ch);
         self.mouse_note_off();
@@ -874,7 +874,7 @@ impl App {
         self.mark_settings();
     }
 
-    fn set_bank(&mut self, bank: u16, announce: bool) {
+    pub(super) fn set_bank(&mut self, bank: u16, announce: bool) {
         let ch = self.s.channel as usize;
         let prog = self.s.programs[ch].1;
         self.s.programs[ch].0 = bank;
@@ -893,7 +893,7 @@ impl App {
         }
     }
 
-    fn set_program(&mut self, prog: u8, announce: bool) {
+    pub(super) fn set_program(&mut self, prog: u8, announce: bool) {
         let ch = self.s.channel as usize;
         self.s.programs[ch].1 = prog;
         self.send_program(ch as u8);

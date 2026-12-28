@@ -17,6 +17,28 @@ pub enum RepeatMode {
     One,
 }
 
+/// Übungsmodus: zuletzt gewählte Angaben, Tempo in Prozent
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct PracticeOptions {
+    pub track: u32,
+    pub start: u32,
+    /// So viel schneller nach jedem guten Durchgang
+    pub raise: u32,
+    pub target: u32,
+    pub any_octave: bool,
+    /// Fehlende Töne ansagen, wenn das Lied wartet
+    pub hint: bool,
+    /// Instrument der Spur zum Spielen übernehmen
+    pub take_sound: bool,
+}
+
+impl Default for PracticeOptions {
+    fn default() -> Self {
+        PracticeOptions { track: u32::MAX, start: 60, raise: 5, target: 100, any_octave: false, hint: true, take_sound: true }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct SynthOptions {
@@ -241,6 +263,7 @@ pub struct Settings {
     pub mix: crate::engine::ChannelMix,
     /// Titel gleich laut spielen (Lautstärkeausgleich)
     pub level: bool,
+    pub practice: PracticeOptions,
     pub repeat: RepeatMode,
     pub shuffle: bool,
     pub speed_percent: u32,
@@ -312,6 +335,7 @@ impl Default for Settings {
             volume: 0.8,
             mix: Default::default(),
             level: false,
+            practice: Default::default(),
             repeat: RepeatMode::Off,
             shuffle: false,
             speed_percent: 100,

@@ -17,6 +17,7 @@ mod mixer;
 mod player;
 mod curves;
 mod notelist;
+mod practice;
 mod notes;
 mod record;
 mod restore;
@@ -150,6 +151,8 @@ pub(super) const ID_SORT_ALL: i32 = 6118;
 pub(super) const ID_MIXER: i32 = 6130;
 pub(super) const ID_MIXER_CHANNELS: i32 = 6131;
 pub(super) const ID_LEVEL: i32 = 6132;
+pub(super) const ID_PRACTICE: i32 = 6133;
+pub(super) const ID_PRACTICE_NOTES: i32 = 6134;
 pub(super) const ID_BACKUP_RESTORE: i32 = 6120;
 pub(super) const ID_AUTOSAVE: i32 = 6121;
 /// Nach dem Start: Sicherungen eines abgestürzten Programms anbieten
@@ -188,6 +191,10 @@ In der Kanalliste: M stumm, S solo, Plus und Minus lauter und leiser, Leertaste 
 Datei immer ohne Kanalmixer.
 Menü Wiedergabe, Titel gleich laut spielen: misst jeden Titel im Hintergrund und gleicht leise und laute Titel an
 (nur mit dem internen Synthesizer). Strg+Umschalt+I nennt den Ausgleich in Dezibel.
+Strg+U: Übungsmodus. Eine Spur schweigt, du spielst sie selbst (Spielbereich oder MIDI-Keyboard); vor jedem Ton
+wartet das Lied, bis er richtig gespielt ist. Es beginnt langsam und wird nach jedem guten Durchgang schneller; gut
+heißt: höchstens jeder zehnte Ton mit einem Fehler. Mit A-B-Schleife übst du nur den Abschnitt.
+Strg+Umschalt+U nennt die fehlenden Töne, noch einmal Strg+U beendet die Übung.
 Medientasten der Tastatur funktionieren, solange das Fenster aktiv ist.
 
 Effekte
@@ -270,6 +277,10 @@ In the channel list: M mute, S solo, plus and minus louder and softer, space bar
 file without the channel mixer.
 Playback menu, Play Tracks at Equal Loudness: measures every track in the background and evens out quiet and loud
 tracks (only with the internal synthesizer). Ctrl+Shift+I tells the adjustment in decibels.
+Ctrl+U: play-along practice. One track is silent and you play it yourself (play area or MIDI keyboard); before every
+note the song waits until it is played correctly. It starts slowly and gets faster after every good pass; good means
+at most one note in ten with a mistake. With an A-B loop you practice only that section.
+Ctrl+Shift+U tells the missing notes, Ctrl+U again ends the practice.
 The media keys of the keyboard work as long as the window is active.
 
 Effects
@@ -358,6 +369,7 @@ pub(super) struct Menus {
     pub mute: MenuItem,
     pub mixer: MenuItem,
     pub level: MenuItem,
+    pub practice: MenuItem,
     pub lyrics: MenuItem,
     pub sustain_mode: MenuItem,
     /// Effekte-Menü: Hall, Chorus, Delay, Angaben aus der Datei
@@ -403,6 +415,8 @@ pub(super) struct App {
     pub song: Option<Song>,
     /// Lautheit der Titel für den Lautstärkeausgleich
     pub loud: crate::loudness::Leveler,
+    /// Laufende Übung (Übungsmodus)
+    practice: Option<practice::Run>,
     pub timeline: Option<Arc<Timeline>>,
     pub dirty: bool,
     pub undo: Vec<(Song, String)>,
@@ -604,6 +618,14 @@ fn build_menus(frame: &Frame) -> Menus {
         tl!("Misst jeden Titel im Hintergrund und gleicht seine Lautstärke an; nur mit dem internen Synthesizer"),
         ItemKind::Check,
     );
+    let practice = checkable(
+        &play,
+        ID_PRACTICE,
+        tl!("&Übungsmodus …\tCtrl+U"),
+        tl!("Eine Spur selbst spielen: das Lied wartet auf die richtigen Töne; noch einmal beendet die Übung"),
+        ItemKind::Check,
+    );
+    item(&play, ID_PRACTICE_NOTES, tl!("Fehlen&de Töne ansagen\tCtrl+Shift+U"), tl!("Im Übungsmodus: worauf das Lied wartet"));
     item(&play, ID_PANIC, tl!("Alle N&oten aus\tF12"), tl!("Beendet hängende Töne im Player und im Instrument"));
 
     let effects = Menu::builder().build();
@@ -666,7 +688,7 @@ fn build_menus(frame: &Frame) -> Menus {
         .append(help, t("&Hilfe"))
         .build();
     frame.set_menu_bar(bar);
-    Menus { repeat, shuffle, mute, mixer, level, lyrics, sustain_mode, fx, full_paths }
+    Menus { repeat, shuffle, mute, mixer, level, practice, lyrics, sustain_mode, fx, full_paths }
 }
 
 /// Wurde das Programm minimiert gestartet (Verknüpfung, Start-Process -WindowStyle Minimized)?
@@ -777,6 +799,7 @@ fn build(args: Vec<PathBuf>) {
         current: None,
         song: None,
         loud: crate::loudness::Leveler::new(),
+        practice: None,
         timeline: None,
         dirty: false,
         undo: Vec::new(),
@@ -864,6 +887,7 @@ fn build(args: Vec<PathBuf>) {
                 if let Some(t) = a.timer.take() {
                     t.stop();
                 }
+                a.end_practice(false);
                 a.backup.finish();
                 a.keys.borrow_mut().release_all();
                 a.midi_in = None;
@@ -966,6 +990,7 @@ pub(super) fn dispatch(rc: &AppRc, frame: Frame, id: i32) {
         ID_EXPORT_REPORT => exporter::show_report(rc, frame),
         ID_GOTO => player::goto_position(rc, frame),
         ID_MIXER_CHANNELS => mixer::mixer_dialog(rc, frame),
+        ID_PRACTICE => practice::practice_dialog(rc, frame),
         ID_PLAYLIST_CLEAR => player::clear_playlist(rc, frame),
         ID_PLAYLIST_IMPORT => player::import_dialog(rc, frame),
         ID_PLAYLIST_EXPORT => player::export_playlist(rc, frame),

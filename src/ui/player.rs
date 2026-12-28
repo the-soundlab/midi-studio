@@ -1508,11 +1508,14 @@ impl App {
 
     fn set_speed(&mut self, pct: i32) {
         let pct = pct.clamp(25, 400);
-        self.s.speed_percent = pct as u32;
         if let Some(seq) = lock(&self.shared).seq.as_mut() {
             seq.speed = pct as f64 / 100.0;
         }
-        self.mark_settings();
+        // Während einer Übung gilt das Tempo nur für sie
+        if !self.practice_tempo(pct) {
+            self.s.speed_percent = pct as u32;
+            self.mark_settings();
+        }
     }
 
     fn set_transpose(&mut self, semis: i32) {
@@ -2068,7 +2071,7 @@ impl App {
                     ),
                     _ => tf!("Keine Wiedergabe. {} Dateien in der Wiedergabeliste.", visible(&self.entries)),
                 };
-                let text = format!("{text}{}{}{}", self.loop_and_fx_info(), self.mixer_info(), self.level_info());
+                let text = format!("{text}{}{}{}{}", self.practice_info(), self.loop_and_fx_info(), self.mixer_info(), self.level_info());
                 self.message(&text, true);
             }
             ID_LOOP_A | ID_LOOP_B | ID_LOOP_CLEAR => self.loop_command(id),
@@ -2110,6 +2113,7 @@ impl App {
             }
             ID_MIXER => self.toggle_mixer(),
             ID_LEVEL => self.toggle_level(),
+            ID_PRACTICE_NOTES => self.say_missing(),
             ID_UNDO => self.undo(),
             ID_SAVE => {
                 if self.song.is_some() {
@@ -2199,6 +2203,7 @@ impl App {
         self.rec_tick();
         self.backup_tick();
         self.level_tick();
+        self.practice_tick();
 
         // Dauert das Laden der Klänge länger, die Stille einmal erklären
         if lock(&self.shared).waiting().is_none() {
@@ -2221,7 +2226,13 @@ impl App {
                 _ => false,
             }
         };
-        if ended {
+        if ended && self.practice.is_some() {
+            // Übung ohne A-B-Schleife: das ganze Lied noch einmal
+            let ports = self.ports.clone();
+            let mut e = lock(&self.shared);
+            e.seek(0.0, &ports);
+            e.play(&ports);
+        } else if ended {
             match self.s.repeat {
                 RepeatMode::One => {
                     let ports = self.ports.clone();
