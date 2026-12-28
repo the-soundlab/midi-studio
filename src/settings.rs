@@ -239,6 +239,8 @@ pub struct Settings {
     pub current: Option<usize>,
     pub volume: f32,
     pub mix: crate::engine::ChannelMix,
+    /// Titel gleich laut spielen (Lautstärkeausgleich)
+    pub level: bool,
     pub repeat: RepeatMode,
     pub shuffle: bool,
     pub speed_percent: u32,
@@ -309,6 +311,7 @@ impl Default for Settings {
             current: None,
             volume: 0.8,
             mix: Default::default(),
+            level: false,
             repeat: RepeatMode::Off,
             shuffle: false,
             speed_percent: 100,

@@ -743,6 +743,7 @@ impl App {
         let ports = self.ports.clone();
         lock(&self.shared).set_player_out(out.clone(), &ports);
         self.s.player_output = out;
+        self.level_update();
         self.close_unused_ports();
         self.mark_settings();
     }
@@ -1183,6 +1184,8 @@ impl App {
     /// Übernimmt ein gelesenes Lied als Eintrag `i` der Wiedergabeliste, ohne Rückgängig-Schritte
     pub(super) fn load_song(&mut self, i: usize, song: Song, play: bool) {
         let tl = Arc::new(Timeline::build(&song));
+        let path = self.entries[i].path.clone();
+        self.level_before(&path, &tl);
         {
             let e = &mut self.entries[i];
             e.duration = Some(tl.duration);
@@ -1206,6 +1209,7 @@ impl App {
         self.clean_depth = Some(0);
         self.lyric_line.clear();
         self.pw.lyric.set_label("");
+        self.level_update();
         if let Some(o) = old {
             self.fill_row(o);
         }
@@ -1496,6 +1500,7 @@ impl App {
             }
         };
         lock(&self.shared).set_fx(&self.s.synth);
+        self.level_update();
         self.mark_settings();
         self.sync_menus();
         self.announce(text);
@@ -2063,8 +2068,8 @@ impl App {
                     ),
                     _ => tf!("Keine Wiedergabe. {} Dateien in der Wiedergabeliste.", visible(&self.entries)),
                 };
-                let text = format!("{text}{}{}", self.loop_and_fx_info(), self.mixer_info());
-                self.announce(&text);
+                let text = format!("{text}{}{}{}", self.loop_and_fx_info(), self.mixer_info(), self.level_info());
+                self.message(&text, true);
             }
             ID_LOOP_A | ID_LOOP_B | ID_LOOP_CLEAR => self.loop_command(id),
             ID_FX_REVERB | ID_FX_CHORUS | ID_FX_DELAY | ID_FX_FROM_FILE => self.toggle_fx(id),
@@ -2104,6 +2109,7 @@ impl App {
                 self.announce(if muted { t("Stumm") } else { t("Ton an") });
             }
             ID_MIXER => self.toggle_mixer(),
+            ID_LEVEL => self.toggle_level(),
             ID_UNDO => self.undo(),
             ID_SAVE => {
                 if self.song.is_some() {
@@ -2192,6 +2198,7 @@ impl App {
         self.export_tick();
         self.rec_tick();
         self.backup_tick();
+        self.level_tick();
 
         // Dauert das Laden der Klänge länger, die Stille einmal erklären
         if lock(&self.shared).waiting().is_none() {

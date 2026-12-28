@@ -72,6 +72,9 @@ impl ChannelMix {
 pub struct Engine {
     /// Kanalmixer des Players
     mix: ChannelMix,
+    /// Lautstärkeausgleich: Ziel und gerade wirksamer Faktor (nur eingebauter Synthesizer)
+    level: f32,
+    level_now: f32,
     /// Abtastrate des Audiogeräts
     pub sr: f32,
     /// Gewünschte Abtastrate des Synthesizers (0 = wie das Audiogerät) und die wirksame
@@ -148,6 +151,8 @@ pub struct Engine {
 const START_AHEAD: f64 = 3.0;
 /// … und so knapp vor einem fehlenden Klang hält ein laufender an
 const HOLD_AHEAD: f64 = 0.02;
+/// Zeitkonstante in Sekunden, mit der sich ein neuer Lautstärkeausgleich einstellt
+const LEVEL_GLIDE: f32 = 0.6;
 
 pub type Shared = Arc<Mutex<Engine>>;
 
@@ -190,6 +195,8 @@ impl Engine {
         inst.set_live(true);
         Engine {
             mix: ChannelMix::default(),
+            level: 1.0,
+            level_now: 1.0,
             sr,
             synth_rate: 0,
             synth_sr: sr,
@@ -492,9 +499,14 @@ impl Engine {
         }
         self.inst.render(&mut il[..n], &mut ir[..n]);
         let pg = if self.muted { 0.0 } else { self.volume * self.volume };
+        // Lautstärkeausgleich: kommt das Messergebnis mitten im Lied, sanft dorthin
+        let from = self.level_now;
+        self.level_now += (self.level - from) * (1.0 - (-(n as f32) / (self.synth_sr * LEVEL_GLIDE)).exp());
+        let step = (self.level_now - from) / n.max(1) as f32;
         for i in 0..n {
-            l[i] = pl[i] * pg + il[i];
-            r[i] = pr[i] * pg + ir[i];
+            let g = pg * (from + step * i as f32);
+            l[i] = pl[i] * g + il[i];
+            r[i] = pr[i] * g + ir[i];
         }
         self.buf = buf;
     }
@@ -525,6 +537,14 @@ impl Engine {
     fn port_scale(&self) -> [f32; 16] {
         let all = if self.muted { 0.0 } else { self.volume.clamp(0.0, 1.0) };
         std::array::from_fn(|c| all * self.mix.factor(c))
+    }
+
+    /// Lautstärkeausgleich in dB; `now`: ohne Übergang (vor dem Beginn eines Lieds)
+    pub fn set_level(&mut self, db: f32, now: bool) {
+        self.level = 10f32.powf(db / 20.0);
+        if now {
+            self.level_now = self.level;
+        }
     }
 
     /// Kanalmixer des Players übernehmen; wirkt sofort, auch auf klingende Töne
@@ -1188,6 +1208,21 @@ mod tests {
         assert!(is_reset_sysex(&[0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7F, 0x00, 0x41, 0xF7]));
         assert!(is_reset_sysex(&[0xF0, 0x43, 0x10, 0x4C, 0x00, 0x00, 0x7E, 0x00, 0xF7]));
         assert!(!is_reset_sysex(&[0xF0, 0x43, 0x10, 0x4C, 0x02, 0x01, 0x00, 0x01, 0xF7]));
+    }
+
+    /// Der Lautstärkeausgleich gleitet im Lied und gilt vor dem Beginn sofort
+    #[test]
+    fn level_glides_or_jumps() {
+        let mut e = engine(1.0);
+        e.set_level(6.0, true);
+        assert!((e.level_now - 1.995).abs() < 0.01);
+        e.set_level(0.0, false);
+        render(&mut e, 4800);
+        assert!(e.level_now > 1.5 && e.level_now < 1.95, "nach 0,1 s: {}", e.level_now);
+        for _ in 0..50 {
+            render(&mut e, 4800);
+        }
+        assert!((e.level_now - 1.0).abs() < 0.01, "nach 5 s: {}", e.level_now);
     }
 
     /// Kanalmixer: stumm, solo und leiser je Kanal, mit eingebautem Synthesizer und MIDI-Ausgang

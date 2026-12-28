@@ -1,4 +1,4 @@
-//! Übersetzungen für `ui/mixer.rs`: Kanalmixer des Players
+//! Übersetzungen für `ui/mixer.rs` und `ui/level.rs`: Kanalmixer und Lautstärkeausgleich
 
 pub const PAIRS: &[(&str, &str)] = &[
     // Menü Wiedergabe (K und I / X und A) und Reiter MIDI-Player (M und N)
@@ -11,6 +11,16 @@ pub const PAIRS: &[(&str, &str)] = &[
     ("Kanäle stumm, solo oder leiser, ohne die Datei zu ändern", "Mute, solo or turn down channels without changing the file"),
     ("Kanal&mixer an", "Channel &mixer on"),
     ("Ka&näle einstellen …", "Adjust cha&nnels …"),
+    // Menü Wiedergabe (R / K)
+    ("Titel gleich laut spielen (Lautstä&rkeausgleich)", "Play Trac&ks at Equal Loudness"),
+    (
+        "Misst jeden Titel im Hintergrund und gleicht seine Lautstärke an; nur mit dem internen Synthesizer",
+        "Measures every track in the background and adjusts its volume; only with the internal synthesizer",
+    ),
+    ("Titel werden gleich laut gespielt", "Tracks play at equal loudness"),
+    ("Titel in ihrer eigenen Lautstärke", "Tracks play at their own volume"),
+    ("Lautstärkeausgleich {} dB.", "Loudness adjustment {} dB."),
+    ("Lautstärke wird gemessen.", "Measuring loudness."),
     // Dialog (X K L M O Z I / X C V M O R S)
     ("Kanalmixer", "Channel Mixer"),
     ("Kanalmi&xer an", "Channel mi&xer on"),

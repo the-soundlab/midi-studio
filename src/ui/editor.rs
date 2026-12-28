@@ -39,6 +39,7 @@ Strg+N: neue, leere MIDI-Datei zum Komponieren (120 Schläge pro Minute, 4/4-Tak
 Strg+Q: ausgewählte Spur quantisieren (Notenanfänge aufs Raster)
 Strg+I: Noten von Hand eingeben, Note für Note. Im Dialog Takt, Schlag, Tonhöhe, Länge und Anschlag wählen; die Eingabetaste fügt die Note ein und rückt weiter, „Pause“ rückt ohne Note weiter, „Letzte zurücknehmen“ nimmt die letzte Note oder Pause zurück. Auf der Spielfläche des Dialogs (und im Instrument-Reiter) gespielte Töne werden direkt eingefügt; gleichzeitig gehaltene Tasten ergeben einen Akkord.
 Strg+L: Notenliste der Spur. Pfeiltasten wählen (mit Umschalt mehrere, Strg+A alle); Strg+Pfeil hoch/runter: Halbton (mit Umschalt Oktave), Strg+Pfeil links/rechts: um das Raster verschieben (mit Umschalt um einen Takt), Alt+Pfeil links/rechts: kürzer/länger, Alt+Pfeil hoch/runter: Anschlag; Leertaste: anhören, Eingabetaste: bearbeiten, Einfg: neue Note, Entf: löschen, Strg+Z: zurücknehmen. Alles auch im Kontextmenü.
+Strg+Umschalt+L: Reglerkurven der Spur (Lautstärke, Ausdruck, Panorama, Pitchbend, Pedal und andere). Oben den Regler wählen, darunter steht jeder Wert mit seiner Position. Tasten wie in der Notenliste: Strg+Pfeil hoch/runter ändert den Wert (mit Umschalt in großen Schritten), Strg+Pfeil links/rechts die Position (mit Umschalt um einen Takt), Eingabetaste: bearbeiten, Einfg: neuer Wert, Entf: löschen, Leertaste: ab hier abspielen. Strg+R schreibt eine Rampe: ein gleichmäßiger Verlauf von einem Wert zum anderen, zum Beispiel zum Ausblenden. Sind mehrere Werte ausgewählt, reicht sie vom ersten bis zum letzten.
 Menü Spur, „Leere Spur hinzufügen“: neue Spur ohne Noten, zum Beispiel für die Noteneingabe
 Menü Wiedergabe, „Metronom bei der Wiedergabe“: klickt auch beim normalen Abspielen auf den Schlägen des Lieds
 
@@ -87,6 +88,7 @@ Ctrl+N: new, empty MIDI file for composing (120 beats per minute, 4/4 time)
 Ctrl+Q: quantize the selected track (note starts onto the grid)
 Ctrl+I: enter notes by hand, one by one. In the dialog choose bar, beat, pitch, length and velocity; Enter inserts the note and moves on, “Rest” moves on without a note, “Undo Last” takes back the last note or rest. Notes played in the dialog's play area (and in the Instrument tab) are inserted directly; keys held together make a chord.
 Ctrl+L: note list of the track. Arrow keys select (with Shift several, Ctrl+A all); Ctrl+Up/Down arrow: semitone (with Shift octave), Ctrl+Left/Right arrow: move by the grid (with Shift by one bar), Alt+Left/Right arrow: shorter/longer, Alt+Up/Down arrow: velocity; Space: listen, Enter: edit, Ins: new note, Del: delete, Ctrl+Z: undo. Everything is also in the context menu.
+Ctrl+Shift+L: controller curves of the track (volume, expression, pan, pitch bend, pedal and others). Choose the controller at the top; below it every value is listed with its position. Keys as in the note list: Ctrl+Up/Down arrow changes the value (with Shift in large steps), Ctrl+Left/Right arrow the position (with Shift by one bar), Enter: edit, Ins: new value, Del: delete, Space: play from here. Ctrl+R writes a ramp: an even change from one value to another, for example to fade out. If several values are selected, it runs from the first to the last.
 Track menu, “Add Empty Track”: a new track without notes, for example for note entry
 Playback menu, “Metronome During Playback”: clicks on the beats of the song during normal playback too
 
@@ -166,6 +168,7 @@ fn build_menus(frame: &Frame, [metronome, count_in, into_selected, play_metronom
     item(&track, ID_TRACK_SOLO, tl!("S&olo\tCtrl+Shift+M"), "");
     item(&track, ID_NOTE_ENTRY, tl!("&Noten eingeben …\tCtrl+I"), tl!("Note für Note mit Tonhöhe, Länge und Position, auch mit der Klaviatur"));
     item(&track, ID_NOTE_LIST, tl!("No&tenliste …\tCtrl+L"), tl!("Alle Noten der Spur als Liste: auswählen, anhören, ändern"));
+    item(&track, ID_CURVES, tl!("&Reglerkurven …\tCtrl+Shift+L"), tl!("Lautstärke, Panorama, Pitchbend, Pedal und andere Regler als Liste, mit Rampen"));
     item(&track, ID_QUANTIZE, tl!("&Quantisieren …\tCtrl+Q"), tl!("Rückt die Notenanfänge der Spur auf ein Raster"));
     track.append_separator();
     item(&track, ID_TRACK_ADD, tl!("Leere Spur &hinzufügen"), tl!("Für eine weitere Stimme, die du mit Strg+I eingibst oder aufnimmst"));

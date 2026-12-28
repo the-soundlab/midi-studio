@@ -913,6 +913,7 @@ pub(super) fn settings_dialog(rc: &AppRc, frame: Frame, page: usize) {
         lock(&a.shared).set_synth_options(&new);
         a.audio.set_extra_buffer(new.extra_buffer_ms);
         a.s.synth = new;
+        a.level_update();
         if new_dev != a.s.audio_device {
             a.s.audio_device = new_dev.clone();
             a.audio.set_device(new_dev);

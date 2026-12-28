@@ -13,6 +13,7 @@ mod gm;
 mod ipc;
 mod keyboard;
 mod limiter;
+mod loudness;
 mod midifile;
 mod midiio;
 mod playlist;

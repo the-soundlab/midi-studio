@@ -12,8 +12,10 @@ mod dialogs;
 mod editor;
 mod exporter;
 mod instrument;
+mod level;
 mod mixer;
 mod player;
+mod curves;
 mod notelist;
 mod notes;
 mod record;
@@ -138,6 +140,7 @@ pub(super) const ID_BARS_INSERT: i32 = 6104;
 pub(super) const ID_REC_PUNCH: i32 = 6105;
 pub(super) const ID_REC_TAKES: i32 = 6106;
 pub(super) const ID_LOOP_BARS: i32 = 6107;
+pub(super) const ID_CURVES: i32 = 6108;
 // Sortieren im Kontextmenü der Wiedergabeliste (Reihenfolge wie `player::SORTS`)
 pub(super) const ID_SORT_NAME: i32 = 6110;
 pub(super) const ID_SORT_FORMAT: i32 = 6115;
@@ -146,6 +149,7 @@ pub(super) const ID_SORT_DESC: i32 = 6117;
 pub(super) const ID_SORT_ALL: i32 = 6118;
 pub(super) const ID_MIXER: i32 = 6130;
 pub(super) const ID_MIXER_CHANNELS: i32 = 6131;
+pub(super) const ID_LEVEL: i32 = 6132;
 pub(super) const ID_BACKUP_RESTORE: i32 = 6120;
 pub(super) const ID_AUTOSAVE: i32 = 6121;
 /// Nach dem Start: Sicherungen eines abgestürzten Programms anbieten
@@ -182,6 +186,8 @@ F9 und F8: lauter und leiser, F7: stumm
 Strg+K: Kanalmixer an oder aus, Strg+M: Kanäle einstellen (stumm, solo oder leiser, ohne die Datei zu ändern).
 In der Kanalliste: M stumm, S solo, Plus und Minus lauter und leiser, Leertaste Pause. Der Export nimmt die
 Datei immer ohne Kanalmixer.
+Menü Wiedergabe, Titel gleich laut spielen: misst jeden Titel im Hintergrund und gleicht leise und laute Titel an
+(nur mit dem internen Synthesizer). Strg+Umschalt+I nennt den Ausgleich in Dezibel.
 Medientasten der Tastatur funktionieren, solange das Fenster aktiv ist.
 
 Effekte
@@ -262,6 +268,8 @@ F9 and F8: volume up and down, F7: mute
 Ctrl+K: channel mixer on or off, Ctrl+M: adjust channels (mute, solo or turn down, without changing the file).
 In the channel list: M mute, S solo, plus and minus louder and softer, space bar pause. Exporting always uses the
 file without the channel mixer.
+Playback menu, Play Tracks at Equal Loudness: measures every track in the background and evens out quiet and loud
+tracks (only with the internal synthesizer). Ctrl+Shift+I tells the adjustment in decibels.
 The media keys of the keyboard work as long as the window is active.
 
 Effects
@@ -349,6 +357,7 @@ pub(super) struct Menus {
     pub shuffle: MenuItem,
     pub mute: MenuItem,
     pub mixer: MenuItem,
+    pub level: MenuItem,
     pub lyrics: MenuItem,
     pub sustain_mode: MenuItem,
     /// Effekte-Menü: Hall, Chorus, Delay, Angaben aus der Datei
@@ -392,6 +401,8 @@ pub(super) struct App {
     pub rng: u64,
     pub current: Option<usize>,
     pub song: Option<Song>,
+    /// Lautheit der Titel für den Lautstärkeausgleich
+    pub loud: crate::loudness::Leveler,
     pub timeline: Option<Arc<Timeline>>,
     pub dirty: bool,
     pub undo: Vec<(Song, String)>,
@@ -586,6 +597,13 @@ fn build_menus(frame: &Frame) -> Menus {
         ItemKind::Check,
     );
     item(&play, ID_MIXER_CHANNELS, tl!("Kanäle e&instellen …\tCtrl+M"), tl!("Kanäle stumm, solo oder leiser, ohne die Datei zu ändern"));
+    let level = checkable(
+        &play,
+        ID_LEVEL,
+        tl!("Titel gleich laut spielen (Lautstä&rkeausgleich)"),
+        tl!("Misst jeden Titel im Hintergrund und gleicht seine Lautstärke an; nur mit dem internen Synthesizer"),
+        ItemKind::Check,
+    );
     item(&play, ID_PANIC, tl!("Alle N&oten aus\tF12"), tl!("Beendet hängende Töne im Player und im Instrument"));
 
     let effects = Menu::builder().build();
@@ -648,7 +666,7 @@ fn build_menus(frame: &Frame) -> Menus {
         .append(help, t("&Hilfe"))
         .build();
     frame.set_menu_bar(bar);
-    Menus { repeat, shuffle, mute, mixer, lyrics, sustain_mode, fx, full_paths }
+    Menus { repeat, shuffle, mute, mixer, level, lyrics, sustain_mode, fx, full_paths }
 }
 
 /// Wurde das Programm minimiert gestartet (Verknüpfung, Start-Process -WindowStyle Minimized)?
@@ -758,6 +776,7 @@ fn build(args: Vec<PathBuf>) {
             | 1,
         current: None,
         song: None,
+        loud: crate::loudness::Leveler::new(),
         timeline: None,
         dirty: false,
         undo: Vec::new(),
@@ -976,6 +995,7 @@ pub(super) fn dispatch(rc: &AppRc, frame: Frame, id: i32) {
         ID_QUANTIZE => dialogs::quantize_dialog(rc, frame),
         ID_NOTE_ENTRY => notes::note_entry_dialog(rc, frame),
         ID_NOTE_LIST => notelist::note_list_dialog(rc, frame),
+        ID_CURVES => curves::curves_dialog(rc, frame),
         ID_BARS_COPY => bars::copy_bars(rc, frame, false),
         ID_BARS_CUT => bars::copy_bars(rc, frame, true),
         ID_BARS_PASTE => bars::paste_bars(rc, frame),
@@ -1098,6 +1118,7 @@ impl App {
         self.m.repeat[rep].check(true);
         self.m.shuffle.check(self.s.shuffle);
         self.m.mute.check(lock(&self.shared).muted);
+        self.m.level.check(self.s.level);
         self.m.lyrics.check(self.s.announce_lyrics);
         self.m.sustain_mode.check(self.s.sustain_toggle);
         self.m.full_paths.check(self.s.tree_full_paths);
@@ -1272,6 +1293,7 @@ impl App {
             text += &tf!(" {} nicht geladen, Details in der SoundFont-Verwaltung.", f.errors.len());
         }
         self.refresh_banks();
+        self.level_update();
         self.message(&text, true);
     }
 
