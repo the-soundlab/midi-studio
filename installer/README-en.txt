@@ -97,6 +97,23 @@ new file (Save As), and an export goes next to the archive.
 Effects menu: Ctrl+Shift+H, C and D switch reverb, chorus and delay on and off without the
 settings dialog; the screen reader announces the new state. "What's playing?" (Ctrl+Shift+I)
 also says whether the file is GS or XG and which reverb and chorus it asks for.
+Channel mixer: Ctrl+M opens the channels of the song. In the list, M mutes a channel, S makes it
+solo, plus and minus change its volume, Space pauses. Ctrl+K switches the whole mixer on or off. The
+file stays unchanged, and exporting always uses it without the mixer.
+Play tracks at equal loudness (Playback menu): MIDI Studio measures every track in the background and
+evens out quiet and loud ones. This applies only to the built-in synthesizer; "What's playing?" tells
+the adjustment in decibels.
+
+Play-along practice (Ctrl+U)
+----------------------------
+One track is silent and you play it yourself: in the playing area of the Instrument tab or on a MIDI
+keyboard. Before every note the song waits until it is played correctly. In the dialog you choose the
+track, the tempo at the start, how much faster it gets after every good pass, and the highest tempo.
+Good means: at most one note in ten with a mistake. Optionally the octave does not matter, NVDA tells
+the missing notes as soon as the song waits, and the instrument takes on the sound of the track.
+With an A-B loop you practice only that section, otherwise the whole song, again and again from the
+start. Ctrl+Shift+U tells the missing notes, Ctrl+U again ends the practice; the previous tempo then
+applies again.
 
 Track editor (Ctrl+D)
 ---------------------
@@ -198,6 +215,20 @@ The grid (whole to thirty-second notes) is below the list. NVDA announces every 
 the changed notes stay selected. All commands are also in the context menu (context menu key
 or Shift+F10). "Play from Here" plays from the first selected note.
 
+Controller curves (Ctrl+Shift+L in the track editor, Track menu)
+----------------------------------------------------------------
+Shows the values of one controller of the selected track as a list: volume, expression, pan, pitch
+bend, sustain pedal, modulation, reverb, chorus and any other controller used in the track. Choose
+the controller at the top; below, each line is one value with its position and channel.
+  Ctrl+Up/Down Arrow              change the value (with Shift in large steps)
+  Ctrl+Left/Right Arrow           move by the grid (with Shift by one bar)
+  Ctrl+R                          ramp: evenly from one value to another
+  Enter, Ins, Del                 edit, new value, delete
+  Space                           play from here
+  Ctrl+Z                          undo
+A volume ramp can fade out a track, for example. If several values are selected, the ramp suggests
+the start and end of the selection.
+
 Copying and pasting bars (Edit menu of the track editor)
 --------------------------------------------------------
 Ctrl+C copies bars, Ctrl+X cuts them: from bar, to bar (the default is the bar of the playback
@@ -247,6 +278,14 @@ A MIDI keyboard, on the other hand, always plays, wherever the focus is (velocit
 pedal, modulation wheel, pitch bend with an adjustable range). All common MIDI effects
 (volume, expression, pan, reverb, chorus, delay, tremolo, phaser, modulation, filter,
 envelope, vibrato, portamento, tuning) are available as sliders for the selected channel.
+Assigning knobs, faders and buttons of a MIDI keyboard (Ctrl+Shift+M, Instrument menu): they then
+control the volume, tempo and transposition of the player, the reverb, chorus and delay of the
+program, the channels of the mixer, the sliders of the instrument, or commands such as play, stop and
+record. An assignment holds the function, the MIDI channel and the controller number; "Learn" fills
+in both as soon as you move the knob. Start and end limit the range, an end below the start reverses
+it. A faster way is Ctrl+Shift+L in the main window: go to a control, press the keys and move the
+knob. An assigned knob only affects its function and no longer the instrument. When it comes to rest,
+the new value is announced.
 
 Voices and overload protection
 ------------------------------
@@ -367,6 +406,13 @@ VirtualMIDISynth with the same SoundFonts. A limiter catches loud passages: it l
 volume gently just beforehand, so that nothing goes beyond −1 dB and nothing distorts.
 Since 19 December 2026 the output is 5 dB quieter than before for this reason; if you want
 it louder, set the output gain higher – the limiter still prevents clipping.
+
+New versions
+------------
+"Check for New Version" in the Help menu asks GitHub for the latest version. If there is one, MIDI
+Studio opens the download page in the browser if you agree; it downloads nothing itself. "Check for
+New Version at Startup" is off by default; when it is on, a message appears only if there is
+something new. All that is sent is an ordinary request with the name of the program.
 
 Portable use
 ------------

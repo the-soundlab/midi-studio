@@ -92,6 +92,23 @@ eine neue Datei an (Speichern unter), der Export landet neben dem Archiv.
 Effekte-Menü: Strg+Umschalt+H, C und D schalten Hall, Chorus und Delay ohne den Einstellungsdialog
 ein und aus; NVDA sagt den neuen Zustand an. „Was läuft gerade?“ (Strg+Umschalt+I) nennt auch,
 ob die Datei GS oder XG ist und welchen Hall und Chorus sie verlangt.
+Kanalmixer: Strg+M öffnet die Kanäle des Lieds. In der Liste schaltet M einen Kanal stumm, S macht
+ihn solo, Plus und Minus ändern seine Lautstärke, die Leertaste hält an. Strg+K schaltet den Mixer
+im Ganzen an oder aus. Die Datei bleibt dabei unverändert, auch der Export nimmt sie ohne Mixer.
+Titel gleich laut spielen (Wiedergabe-Menü): MIDI Studio misst jeden Titel im Hintergrund und gleicht
+leise und laute an. Das gilt nur für den eingebauten Synthesizer; „Was läuft gerade?“ nennt den
+Ausgleich in Dezibel.
+
+Übungsmodus (Strg+U)
+--------------------
+Eine Spur schweigt, du spielst sie selbst: im Spielbereich des Instrument-Reiters oder auf einem
+MIDI-Keyboard. Vor jedem Ton wartet das Lied, bis er richtig gespielt ist. Im Dialog wählst du die
+Spur, das Tempo am Anfang, um wie viel es nach jedem guten Durchgang schneller wird und das höchste
+Tempo. Gut heißt: höchstens jeder zehnte Ton mit einem Fehler. Wahlweise ist die Oktave egal, nennt
+NVDA die fehlenden Töne, sobald das Lied wartet, und bekommt das Instrument den Klang der Spur.
+Mit einer A-B-Schleife übst du nur diesen Abschnitt, sonst das ganze Lied, immer wieder von vorn.
+Strg+Umschalt+U nennt die fehlenden Töne, noch einmal Strg+U beendet die Übung; danach gilt wieder
+das vorige Tempo.
 
 Track-Editor (Strg+D)
 ---------------------
@@ -194,6 +211,20 @@ Das Raster (Ganze bis Zweiunddreißigstel) steht unter der Liste. NVDA sagt jede
 und die geänderten Noten bleiben ausgewählt. Alle Befehle stehen auch im Kontextmenü
 (Kontextmenütaste oder Umschalt+F10). „Ab hier abspielen“ spielt ab der ersten gewählten Note.
 
+Reglerkurven (Strg+Umschalt+L im Track-Editor, Spur-Menü)
+---------------------------------------------------------
+Zeigt die Werte eines Reglers der gewählten Spur als Liste: Lautstärke, Ausdruck, Panorama,
+Pitchbend, Haltepedal, Modulation, Hall, Chorus und jeden weiteren Regler, der in der Spur vorkommt.
+Oben wählst du den Regler, darunter steht je Zeile ein Wert mit Position und Kanal.
+  Strg+Pfeil hoch/runter          Wert ändern (mit Umschalt in großen Schritten)
+  Strg+Pfeil links/rechts         um das Raster verschieben (mit Umschalt um einen Takt)
+  Strg+R                          Rampe: gleichmäßig von einem Wert zum anderen
+  Eingabetaste, Einfg, Entf       bearbeiten, neuer Wert, löschen
+  Leertaste                       ab hier abspielen
+  Strg+Z                          zurücknehmen
+Eine Rampe über die Lautstärke blendet zum Beispiel eine Spur aus. Sind mehrere Werte ausgewählt,
+schlägt die Rampe Anfang und Ende der Auswahl vor.
+
 Takte kopieren und einfügen (Menü Bearbeiten im Track-Editor)
 -------------------------------------------------------------
 Strg+C kopiert Takte, Strg+X schneidet sie aus: von Takt, bis Takt (Vorgabe ist der Takt der
@@ -242,6 +273,14 @@ Ein MIDI-Keyboard spielt dagegen immer, egal wo der Fokus ist (Anschlag, Sustain
 Modulationsrad, Pitchbend mit einstellbarem Bereich). Alle gängigen MIDI-Effekte
 (Lautstärke, Ausdruck, Panorama, Hall, Chorus, Delay, Tremolo, Phaser, Modulation, Filter,
 Hüllkurve, Vibrato, Portamento, Stimmung) sind als Regler für den gewählten Kanal da.
+Drehknöpfe, Fader und Tasten eines MIDI-Keyboards zuweisen (Strg+Umschalt+M, Instrument-Menü): Sie
+steuern dann Lautstärke, Tempo und Transponierung des Players, Hall, Chorus und Delay des Programms,
+die Kanäle des Mixers, die Regler des Instruments oder Befehle wie Abspielen, Stopp und Aufnahme. In
+der Zuordnung stehen Funktion, MIDI-Kanal und Nummer des Reglers; „Lernen“ trägt beides ein, sobald
+du den Drehknopf bewegst. Anfang und Ende begrenzen den Weg, ein Ende unter dem Anfang kehrt ihn um.
+Schneller geht es mit Strg+Umschalt+L im Hauptfenster: zu einem Regler gehen, die Tasten drücken und
+den Drehknopf bewegen. Ein zugewiesener Drehknopf wirkt nur noch auf seine Funktion, nicht mehr auf
+das Instrument. Bleibt er stehen, wird der neue Wert angesagt.
 
 Stimmen und Überlastschutz
 --------------------------
@@ -365,6 +404,13 @@ wie VirtualMIDISynth mit denselben SoundFonts. Laute Stellen fängt ein Limiter 
 die Lautstärke kurz vorher sanft ab, sodass nichts über −1 dB hinausgeht und nichts verzerrt.
 Seit dem 19.12.2026 ist die Ausgabe dafür 5 dB leiser als zuvor; wer es lauter möchte, stellt
 die Ausgangsverstärkung höher – der Limiter verhindert weiterhin das Übersteuern.
+
+Neue Versionen
+--------------
+„Nach neuer Version suchen“ im Menü Hilfe fragt GitHub nach der neuesten Version. Gibt es eine,
+öffnet MIDI Studio auf Nachfrage die Download-Seite im Browser; es lädt selbst nichts herunter.
+„Beim Start nach neuer Version suchen“ ist anfangs aus; ist es an, kommt nur dann eine Meldung, wenn
+es etwas Neues gibt. Gesendet wird dabei nur eine gewöhnliche Anfrage mit dem Programmnamen.
 
 Portable Nutzung
 ----------------
