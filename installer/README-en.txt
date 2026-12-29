@@ -13,7 +13,7 @@ The German readme is LIESMICH.txt.
 
 Installation
 ------------
-MidiStudio-Setup-1.2.0.exe guides you through the setup: language, license, type of
+MidiStudio-Setup-1.2.1.exe guides you through the setup: language, license, type of
 installation, destination folder with options. Every page consists of normal Windows
 controls in labelled groups; the focus is on the first field of each page, Next is Alt+N,
 Back Alt+B.
@@ -26,7 +26,7 @@ Back Alt+B.
   Windows; to remove it, simply delete the folder.
 A destination folder that needs administrator rights (such as C:\Program Files) works too;
 Windows then asks you to confirm. The setup does not need an installed Visual C++ runtime.
-For administrators: MidiStudio-Setup-1.2.0.exe --silent [--mode install|portable]
+For administrators: MidiStudio-Setup-1.2.1.exe --silent [--mode install|portable]
 [--dir folder] [--lang de|en] [--desktop 0|1] [--start-menu 0|1] [--assoc 0|1];
 Uninstall.exe --silent [--remove-settings].
 

@@ -1049,7 +1049,7 @@ dependencies = [
 
 [[package]]
 name = "midistudio"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "claxon",
  "cpal",
@@ -1070,7 +1070,7 @@ dependencies = [
 
 [[package]]
 name = "midistudio-setup"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "flate2",
  "serde",
