@@ -33,9 +33,11 @@ use crate::ipc;
 use crate::keyboard::{self, KeyState};
 use crate::midifile::{Song, Timeline};
 use crate::midiio::{InputConn, PortHub};
+use crate::scan;
 use crate::settings::{RepeatMode, Settings};
 use crate::synth::fontset::FontSet;
 use std::cell::RefCell;
+use std::collections::{HashMap, VecDeque};
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -365,13 +367,6 @@ pub(super) enum InMsg {
     Knob(u8, u8, u8),
 }
 
-/// Ergebnis der Hintergrundprüfung
-pub(super) enum ScanResult {
-    /// (Datei, (Dauer, Art, Titel) oder Fehler)
-    Info(PathBuf, Result<(f64, String, String), String>),
-    /// Welche Dateien es gerade gibt und welche nicht; `report`: das Ergebnis ansagen
-    Checked { found: Vec<PathBuf>, missing: Vec<PathBuf>, report: bool },
-}
 
 #[derive(Clone, Copy)]
 pub(super) struct Widgets {
@@ -445,8 +440,17 @@ pub(super) struct App {
     /// Automatische Sicherung der ungespeicherten Änderungen
     pub backup: crate::backup::Keeper,
     pub dropped_lists: Vec<PathBuf>,
-    pub scan_tx: Sender<ScanResult>,
-    pub scan_rx: Receiver<ScanResult>,
+    /// Liest Dauer, Art und Titel der Dateien im Hintergrund
+    pub scanner: scan::Scanner,
+    /// Dauer, Art und Titel aus früheren Läufen
+    pub titles: Arc<Mutex<scan::Cache>>,
+    /// Nummer des Eintrags zum Schlüssel seines Pfads (`scan::key`); fehlt nach Änderungen der
+    /// Liste und entsteht bei Bedarf neu
+    pub index: Option<HashMap<u64, usize>>,
+    /// Laufende Suchen in Ordnern; `true`: die erste gefundene Datei danach spielen
+    pub searches: VecDeque<(scan::Search, bool)>,
+    /// Wann zuletzt angesagt wurde, wie weit die Suche ist
+    pub search_said: Instant,
     pub shown: (i64, i64),
     pub pos_max: i32,
     pub play_label: Option<bool>,
@@ -786,7 +790,8 @@ fn build(args: Vec<PathBuf>) {
     let (ipc_tx, ipc_rx) = channel();
     ipc::serve(ipc_tx);
     let (in_tx, in_rx) = channel();
-    let (scan_tx, scan_rx) = channel();
+    // Art und Fehlertexte stehen in der Sprache der Oberfläche darin
+    let titles = Arc::new(Mutex::new(scan::Cache::load(if en() { "en" } else { "de" }, true)));
 
     let channel_now = s.channel;
     let keep = s.keep_input_channel;
@@ -834,8 +839,11 @@ fn build(args: Vec<PathBuf>) {
         clean_depth: Some(0),
         backup: crate::backup::Keeper::new(restore::dir()),
         dropped_lists: Vec::new(),
-        scan_tx,
-        scan_rx,
+        scanner: scan::spawn(titles.clone(), player::read_info),
+        titles,
+        index: None,
+        searches: VecDeque::new(),
+        search_said: Instant::now(),
         shown: (-1, -1),
         pos_max: 1,
         play_label: None,
@@ -878,6 +886,12 @@ fn build(args: Vec<PathBuf>) {
         // sonst kämen die Tastenkürzel der Menüs nicht mehr an
         let h = rc.clone();
         frame.on_char_hook(move |e| {
+            // Escape bricht die Suche in einem Ordner ab
+            let escape = matches!(&e, WindowEventData::Keyboard(k) if k.get_key_code() == Some(WXK_ESCAPE));
+            if escape && with(&h, |a| a.stop_search()) == Some(true) {
+                e.skip(false);
+                return;
+            }
             let id = match &e {
                 WindowEventData::Keyboard(k) => media_key(k.get_raw_key_code()),
                 _ => None,
@@ -930,6 +944,7 @@ fn build(args: Vec<PathBuf>) {
                 let vol = lock(&a.shared).volume;
                 a.s.volume = vol;
                 a.s.save();
+                scan::lock(&a.titles).save();
             }
             keyboard::uninstall();
             ipc::cleanup();

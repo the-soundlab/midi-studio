@@ -21,6 +21,7 @@ mod playlist;
 mod playtree;
 mod practice;
 mod recorder;
+mod scan;
 mod sequencer;
 mod settings;
 mod synth;

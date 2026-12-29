@@ -6,7 +6,7 @@ use crate::gm;
 use crate::midifile::{self, TlKind};
 use crate::playlist::{self, Checker};
 use crate::playtree::{self, Sel, SortKey};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::Path;
 use wxdragon::accessible::AccRole;
 
@@ -361,6 +361,13 @@ pub(super) fn bind(rc: &AppRc, frame: Frame) {
         });
     }
     {
+        // Bei sehr langen Listen kommt der Inhalt eines Ordners erst jetzt in den Baum
+        let h = rc.clone();
+        w.tree.on_item_expanding(move |e| {
+            if let Some(it) = e.get_item() {
+                with(&h, |a| a.ptree.expanding(&it));
+            }
+        });
         // Eingabetaste oder Doppelklick: den Titel abspielen, bei einem Ordner seinen ersten.
         // Verbraucht, damit ein Doppelklick den Ordner nicht nebenbei auf- oder zuklappt.
         let h = rc.clone();
@@ -574,9 +581,7 @@ pub(super) fn import_playlist(rc: &AppRc, frame: Frame, file: &Path, play: bool)
                 return;
             }
             a.unload();
-            a.entries.clear();
-            a.roots.clear();
-            a.history.clear();
+            a.empty_list();
         }
         // Wie die Liste entstand, steht nicht in der Datei: Ordner wie bei alten Listen erraten
         for r in playtree::infer_roots(&all.iter().map(|p| p.as_path()).collect::<Vec<_>>()) {
@@ -613,9 +618,7 @@ pub(super) fn clear_playlist(rc: &AppRc, frame: Frame) {
             return;
         }
         a.unload();
-        a.entries.clear();
-        a.roots.clear();
-        a.history.clear();
+        a.empty_list();
         a.rebuild_playlist(None);
         a.sync_playlist_settings();
         a.message(t("Wiedergabeliste geleert."), true);
@@ -684,7 +687,7 @@ impl App {
     pub(super) fn player_init(&mut self, args: &[PathBuf]) {
         self.fill_player_outputs();
         let list = std::mem::take(&mut self.s.playlist);
-        self.entries = list.into_iter().map(Entry::new).collect();
+        self.entries = list.into_iter().map(|p| self.new_entry(p)).collect();
         self.roots = match self.s.playlist_roots.take() {
             Some(r) => r,
             // Ältere Einstellungen ohne Wurzeln: erraten, wie die Liste entstand
@@ -748,7 +751,7 @@ impl App {
         self.mark_settings();
     }
 
-    pub(super) fn focus_playlist(&self) {
+    pub(super) fn focus_playlist(&mut self) {
         self.pw.tree.set_focus();
         if self.ptree.selected().is_none() && !self.ptree.is_empty() {
             match self.current.filter(|&c| self.ptree.has_entry(c)) {
@@ -765,6 +768,36 @@ impl App {
     // Titel. `entries` steht immer in Baumreihenfolge (siehe `regroup`), `view` sind die
     // sichtbaren Titel darin (ohne fehlende und ohne die, die die Suche ausblendet).
 
+    /// Neuer Eintrag, mit Dauer, Art und Titel vom letzten Mal; ob sie noch stimmen, prüft der
+    /// Leser im Hintergrund
+    fn new_entry(&self, path: PathBuf) -> Entry {
+        let mut e = Entry::new(path);
+        match scan::lock(&self.titles).get(&e.path) {
+            Some(Ok(m)) => (e.duration, e.kind, e.title) = (Some(m.secs), m.kind.clone(), m.title.clone()),
+            Some(Err(err)) => e.error = Some(err.clone()),
+            None => {}
+        }
+        e
+    }
+
+    /// Nummer des Eintrags zu einem Pfad. Über den Schlüssel, damit es auch bei sehr langen
+    /// Listen sofort geht.
+    fn find(&mut self, p: &Path) -> Option<usize> {
+        let entries = &self.entries;
+        let index = self.index.get_or_insert_with(|| entries.iter().enumerate().map(|(i, e)| (scan::key(&e.path), i)).collect());
+        index.get(&scan::key(p)).copied().filter(|&i| entries.get(i).is_some_and(|e| e.path == p))
+    }
+
+    /// Alles aus der Liste nehmen; auch laufende Suchen und das Lesen im Hintergrund enden
+    fn empty_list(&mut self) {
+        self.searches.clear();
+        let _ = self.scanner.tx.send(scan::Job { paths: Vec::new(), all: true, report: false });
+        self.index = None;
+        self.entries.clear();
+        self.roots.clear();
+        self.history.clear();
+    }
+
     /// Eintrag der geladenen Datei
     pub(super) fn loaded(&self) -> Option<usize> {
         self.current.filter(|_| self.timeline.is_some())
@@ -777,7 +810,7 @@ impl App {
     }
 
     /// Wählt den Eintrag im Baum aus, falls ihn die Suche nicht ausblendet
-    fn select_entry(&self, i: usize) -> bool {
+    fn select_entry(&mut self, i: usize) -> bool {
         self.ptree.select_entry(i)
     }
 
@@ -801,6 +834,7 @@ impl App {
             map[old] = new;
         }
         if order.iter().enumerate().any(|(k, &o)| k != o) {
+            self.index = None;
             let mut old: Vec<Option<Entry>> = std::mem::take(&mut self.entries).into_iter().map(Some).collect();
             self.entries = order.iter().filter_map(|&o| old[o].take()).collect();
             self.current = self.current.and_then(|c| map.get(c).copied());
@@ -842,8 +876,7 @@ impl App {
 
     /// Steht der Eintrag in der Liste (vorhanden und von der Suche nicht ausgeblendet)?
     fn is_visible(&self, e: &Entry) -> bool {
-        let needle = self.filter.trim().to_lowercase();
-        !e.missing && (needle.is_empty() || e.name.to_lowercase().contains(&needle) || e.title.to_lowercase().contains(&needle))
+        matches(e, &self.filter.trim().to_lowercase())
     }
 
     /// Suchfeld: Eingabetaste oder Pfeil runter springt in die Liste, Escape leert die Suche
@@ -904,14 +937,16 @@ impl App {
     }
 
     /// Beschriftung des Eintrags `i` auffrischen (nur wenn sie sich ändert, damit NVDA ruhig bleibt)
-    pub(super) fn fill_row(&self, i: usize) {
-        self.ptree.set_label(i, &self.entry_label(i));
+    pub(super) fn fill_row(&mut self, i: usize) {
+        let text = self.entry_label(i);
+        self.ptree.set_label(i, &text);
     }
 
     /// Baum neu aufbauen (nach Suche, Hinzufügen, Entfernen); `keep` bleibt ausgewählt, wenn
     /// sichtbar. Während einer Suche ist alles aufgeklappt, danach wieder wie vorher.
     pub(super) fn rebuild_playlist(&mut self, keep: Option<Sel>) {
-        self.view = (0..self.entries.len()).filter(|&i| self.is_visible(&self.entries[i])).collect();
+        let needle = self.filter.trim().to_lowercase();
+        self.view = (0..self.entries.len()).filter(|&i| matches(&self.entries[i], &needle)).collect();
         let labels: Vec<String> = self.view.iter().map(|&i| self.entry_label(i)).collect();
         let entries = &self.entries;
         let items: Vec<(usize, &Path, String)> =
@@ -948,6 +983,7 @@ impl App {
         let map: Vec<Option<usize>> = (0..self.entries.len()).map(|i| if is_gone(&i) { None } else { next.next() }).collect();
         self.current = self.current.and_then(|c| map[c]);
         self.history = self.history.iter().filter_map(|&h| map.get(h).copied().flatten()).collect();
+        self.index = None;
         let (stay, out): (Vec<_>, Vec<_>) = std::mem::take(&mut self.entries).into_iter().zip(&map).partition(|(_, m)| m.is_some());
         self.entries = stay.into_iter().map(|x| x.0).collect();
         let keep = match keep {
@@ -961,8 +997,7 @@ impl App {
 
     /// Ergebnis der Prüfung übernehmen: fehlende Dateien ausblenden, wieder vorhandene zeigen.
     /// Die geladene Datei bleibt sichtbar, sie spielt aus dem Speicher.
-    fn apply_check(&mut self, found: Vec<PathBuf>, missing: Vec<PathBuf>, report: bool) {
-        let (found, missing): (HashSet<_>, HashSet<_>) = (found.into_iter().collect(), missing.into_iter().collect());
+    fn apply_check(&mut self, found: HashSet<PathBuf>, missing: HashSet<PathBuf>, report: bool) {
         let loaded = self.loaded();
         let (mut back, mut gone) = (0, 0);
         for (i, e) in self.entries.iter_mut().enumerate() {
@@ -1001,48 +1036,62 @@ impl App {
 
     /// Alle Einträge prüfen; `report`: danach ansagen, wie viele wieder da sind und fehlen
     fn scan_all(&self, report: bool) {
-        self.scan(self.entries.iter().map(|e| (e.path.clone(), e.duration.is_none())).collect(), report);
+        let paths = self.entries.iter().map(|e| (e.path.clone(), e.duration.is_some() || e.error.is_some())).collect();
+        let _ = self.scanner.tx.send(scan::Job { paths, all: true, report });
     }
 
-    /// Im Hintergrund erst sehen, welche Dateien es gibt, dann (wo `true` dabeisteht) Dauer,
-    /// Art und Titel ermitteln
-    fn scan(&self, paths: Vec<(PathBuf, bool)>, report: bool) {
-        if paths.is_empty() && !report {
-            return;
-        }
-        let tx = self.scan_tx.clone();
-        let _ = std::thread::Builder::new().name("midi-scan".into()).spawn(move || {
-            let mut check = Checker::default();
-            let (found, missing): (Vec<_>, Vec<_>) = paths.into_iter().partition(|(p, _)| !check.missing(p));
-            let names = |v: &[(PathBuf, bool)]| v.iter().map(|x| x.0.clone()).collect();
-            if tx.send(ScanResult::Checked { found: names(&found), missing: names(&missing), report }).is_err() {
+    /// Dateien und Ordner hinzufügen; `play`: erste neue Datei abspielen. Gesucht wird im
+    /// Hintergrund; kleine Ordner sind so schnell fertig, dass es hier gleich weitergeht, bei
+    /// großen übernimmt der Zeitgeber.
+    pub(super) fn add_paths(&mut self, paths: &[PathBuf], play: bool) {
+        let s = search(paths);
+        if self.searches.is_empty() {
+            if let Ok(f) = s.rx.recv_timeout(Duration::from_millis(200)) {
+                self.add_found(f, play);
                 return;
             }
-            for (p, _) in found.into_iter().filter(|x| x.1) {
-                let r = Song::load(&p).map(|s| (Timeline::build(&s).duration, s.kind.clone(), list_title(&s)));
-                if tx.send(ScanResult::Info(p, r)).is_err() {
-                    break;
-                }
-            }
-        });
+        }
+        self.searches.push_back((s, play));
+        self.search_said = Instant::now();
+        self.message(t("Ordner wird durchsucht … Escape bricht ab."), true);
     }
 
-    /// Dateien und Ordner hinzufügen; `play`: erste neue Datei abspielen. Jeder Ordner und jedes
-    /// ZIP-Archiv wird ein eigener Knoten im Baum, einzelne Dateien stehen oben.
-    pub(super) fn add_paths(&mut self, paths: &[PathBuf], play: bool) {
-        let mut files = Vec::new();
-        for p in paths {
-            collect_midi(p, &mut files, 0);
+    fn search_tick(&mut self) {
+        let Some((s, play)) = self.searches.front() else { return };
+        if let Ok(f) = s.rx.try_recv() {
+            // Nach langer Suche nicht unterbrechen, was inzwischen läuft
+            let play = *play && !(s.is_long() && lock(&self.shared).is_playing());
+            self.searches.pop_front();
+            self.add_found(f, play);
+        } else if self.search_said.elapsed() > Duration::from_secs(10) {
+            let text = tf!("Ordner wird durchsucht, bisher {} Dateien.", s.count());
+            self.search_said = Instant::now();
+            self.message(&text, true);
         }
-        if files.is_empty() {
+    }
+
+    /// Laufende Suchen abbrechen; `false`, wenn keine läuft
+    pub(super) fn stop_search(&mut self) -> bool {
+        if self.searches.is_empty() {
+            return false;
+        }
+        self.searches.clear();
+        self.message(t("Suche im Ordner abgebrochen."), true);
+        true
+    }
+
+    /// Gefundene Dateien in die Liste nehmen. Jeder Ordner und jedes ZIP-Archiv wird ein eigener
+    /// Knoten im Baum, einzelne Dateien stehen oben.
+    fn add_found(&mut self, f: scan::Found, play: bool) {
+        if f.files.is_empty() {
             self.message(t("Keine MIDI-Dateien gefunden."), true);
             return;
         }
-        for p in paths.iter().filter(|p| p.is_dir() || crate::archive::is_archive(p)) {
-            playtree::add_root(&mut self.roots, &std::path::absolute(p).unwrap_or_else(|_| p.clone()));
+        for p in &f.roots {
+            playtree::add_root(&mut self.roots, p);
         }
         let before = self.entries.len();
-        let first = self.add_entries(files, &HashSet::new());
+        let first = self.add_entries(f.files, &HashSet::new());
         let added = self.entries.len() - before;
         match (play, first) {
             (true, Some(i)) => self.play_entry(i, true),
@@ -1060,25 +1109,29 @@ impl App {
     /// Dateien hinten anhängen, soweit sie noch nicht in der Liste sind. Gibt den Eintrag der
     /// ersten vorhandenen zurück (neu oder schon da); die in `missing` bleiben ausgeblendet.
     pub(super) fn add_entries(&mut self, files: Vec<PathBuf>, missing: &HashSet<PathBuf>) -> Option<usize> {
-        let mut known: HashMap<PathBuf, usize> = self.entries.iter().enumerate().map(|(i, e)| (e.path.clone(), i)).collect();
         let loaded = self.loaded();
         let mut first = None;
         let mut new = Vec::new();
         for f in files {
-            let i = *known.entry(f.clone()).or_insert_with(|| {
-                self.entries.push(Entry::new(f.clone()));
-                self.entries.len() - 1
-            });
+            let i = match self.find(&f) {
+                Some(i) => i,
+                None => {
+                    let i = self.entries.len();
+                    self.entries.push(self.new_entry(f.clone()));
+                    if let Some(index) = &mut self.index {
+                        index.insert(scan::key(&f), i);
+                    }
+                    i
+                }
+            };
             let e = &mut self.entries[i];
             e.missing = Some(i) != loaded && missing.contains(&f);
             if !e.missing {
                 first.get_or_insert(i);
-                if e.duration.is_none() {
-                    new.push((f, true));
-                }
+                new.push((f, e.duration.is_some() || e.error.is_some()));
             }
         }
-        self.scan(new, false);
+        let _ = self.scanner.tx.send(scan::Job { paths: new, all: false, report: false });
         // Neue Titel kommen in ihren Ordner im Baum; die Nummern ändern sich dabei
         let keep = self.ptree.selection();
         let map = self.regroup();
@@ -1660,7 +1713,10 @@ impl App {
                 fmt_time(pos),
                 fmt_time(dur)
             ),
-            _ => t("Keine Datei geladen").to_string(),
+            _ => match self.scanner.waiting() {
+                n if n > 200 => tf!("Keine Datei geladen, noch {} Dateien zu lesen", n),
+                _ => t("Keine Datei geladen").to_string(),
+            },
         }
     }
 
@@ -2021,6 +2077,7 @@ impl App {
             e.duration = self.timeline.as_ref().map(|t| t.duration);
             e.kind = t("Standard-MIDI").into();
             self.entries[c] = e;
+            self.index = None;
             self.fill_row(c);
             self.sync_playlist_settings();
         }
@@ -2175,24 +2232,23 @@ impl App {
     // ---------- Zeitgeber ----------
 
     pub(super) fn player_tick(&mut self) {
-        // Dauer der Dateien aus dem Hintergrund
-        while let Ok(result) = self.scan_rx.try_recv() {
-            let (path, r) = match result {
-                ScanResult::Info(path, r) => (path, r),
-                ScanResult::Checked { found, missing, report } => {
+        self.search_tick();
+        // Dauer der Dateien aus dem Hintergrund; je Takt nur so viele, dass das Fenster
+        // bedienbar bleibt
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_millis(12) {
+            let (path, r) = match self.scanner.rx.try_recv() {
+                Ok(scan::Reply::Info(path, r)) => (path, r),
+                Ok(scan::Reply::Checked { found, missing, report }) => {
                     self.apply_check(found, missing, report);
                     continue;
                 }
+                Err(_) => break,
             };
-            if let Some(i) = self.entries.iter().position(|e| e.path == path) {
+            if let Some(i) = self.find(&path) {
                 let e = &mut self.entries[i];
                 match r {
-                    Ok((d, kind, title)) => {
-                        e.duration = Some(d);
-                        e.kind = kind;
-                        e.title = title;
-                        e.error = None;
-                    }
+                    Ok(m) => (e.duration, e.kind, e.title, e.error) = (Some(m.secs), m.kind, m.title, None),
                     Err(err) => e.error = Some(err),
                 }
                 self.fill_row(i);
@@ -2330,22 +2386,18 @@ fn time_signature(song: &Song) -> Option<String> {
     })
 }
 
-/// Sammelt MIDI-Dateien (Ordner rekursiv, sortiert)
-pub(super) fn collect_midi(p: &Path, out: &mut Vec<PathBuf>, depth: u32) {
-    if p.is_dir() {
-        if depth > 16 {
-            return;
-        }
-        let Ok(rd) = std::fs::read_dir(p) else { return };
-        let mut items: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
-        items.sort_by_key(|a| a.to_string_lossy().to_lowercase());
-        for i in items {
-            collect_midi(&i, out, depth + 1);
-        }
-    } else if crate::archive::is_archive(p) {
-        let abs = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
-        out.extend(crate::archive::members(&abs, midifile::is_midi_file));
-    } else if midifile::is_midi_file(p) {
-        out.push(std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf()));
-    }
+/// Sucht im Hintergrund MIDI-Dateien (Ordner mit Unterordnern, sortiert)
+pub(super) fn search(paths: &[PathBuf]) -> scan::Search {
+    scan::collect(paths, Arc::new(midifile::is_midi_file))
+}
+
+/// Dauer, Art und Titel einer Datei für die Liste
+pub(super) fn read_info(_: &Path, data: &[u8]) -> scan::Info {
+    let s = Song::parse(data)?;
+    Ok(scan::Meta { title: list_title(&s), secs: Timeline::build(&s).duration, kind: s.kind })
+}
+
+/// Steht der Eintrag in der Liste (vorhanden und von der Suche `needle` nicht ausgeblendet)?
+fn matches(e: &Entry, needle: &str) -> bool {
+    !e.missing && (needle.is_empty() || e.name.to_lowercase().contains(needle) || e.title.to_lowercase().contains(needle))
 }

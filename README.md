@@ -27,6 +27,9 @@ VirtualMIDISynth.
   Liedtext. Kanalmixer: Kanäle stumm, solo oder leiser, ohne die Datei zu ändern. Lautstärkeausgleich zwischen den
   Titeln. Übungsmodus: eine Spur selbst spielen, das Lied wartet auf die richtigen Töne und wird Schritt für Schritt
   schneller.
+- **Große Sammlungen:** Ordner mit vielen tausend Dateien werden im Hintergrund durchsucht. Die Statuszeile sagt
+  zwischendurch an, wie viele gefunden sind, und Escape bricht ab. Titel und Dauer merkt sich das Programm in
+  `titel.txt` neben den Einstellungen; neu gelesen wird nur, was neu ist oder sich geändert hat.
 - **Synthesizer:** SF2, SF3 und SFZ, bis zu 50 SoundFonts übereinander, Listen von VirtualMIDISynth (`.vmssf`).
   Samples werden bei Bedarf von der Platte gelesen, das spart Arbeitsspeicher. Hall, Chorus und Delay, auch mit den
   Angaben aus der MIDI-Datei (GS und XG). Interpolation wählbar, Black-MIDI-Modus für sehr dichte Dateien.
@@ -97,6 +100,8 @@ CMake und Ninja). wxWidgets wird beim ersten Bauen aus dem Quelltext übersetzt,
 - `src/export.rs`: WAV, FLAC, MP3
 - `src/ui/`: Oberfläche (wxWidgets über wxDragon), `src/a11y.rs`: Ansagen, `src/i18n/`: Texte
 - `src/playtree.rs`, `src/playlist.rs`, `src/archive.rs`: Wiedergabeliste und ZIP-Archive
+- `src/scan.rs`: Ordner durchsuchen, Titel und Dauer im Hintergrund lesen und in `titel.txt` merken (dieselbe Datei wie
+  im MOD Player)
 - `setup/`: Installer und Deinstallation
 
 ### Lizenz
@@ -125,6 +130,9 @@ VirtualMIDISynth.
   tree with folders, search and sorting; import and export as M3U8. Tempo, transpose, A-B loop, lyrics. Channel
   mixer: mute, solo or turn down channels without changing the file. Equal loudness across tracks. Practice
   mode: play one track yourself, the song waits for the right notes and gets faster step by step.
+- **Large collections:** folders with many thousands of files are searched in the background. The status bar announces
+  how many were found so far, and Escape cancels. Titles and durations are remembered in `titel.txt` next to the
+  settings, so only new or changed files are read again.
 - **Synthesizer:** SF2, SF3 and SFZ, up to 50 layered SoundFonts, VirtualMIDISynth lists (`.vmssf`). Samples are read
   from disk as needed, which saves memory. Reverb, chorus and delay, also following the settings in the MIDI file (GS
   and XG). Selectable interpolation, Black MIDI mode for very dense files.

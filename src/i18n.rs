@@ -25,6 +25,7 @@ mod t_main;
 mod t_mixer;
 mod t_player;
 mod t_practice;
+mod t_scan;
 mod t_update;
 
 static LANG: AtomicU8 = AtomicU8::new(0);
@@ -68,6 +69,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     t_mixer::PAIRS,
     t_player::PAIRS,
     t_practice::PAIRS,
+    t_scan::PAIRS,
     t_update::PAIRS,
 ];
 

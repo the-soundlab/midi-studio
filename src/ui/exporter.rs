@@ -166,43 +166,46 @@ pub(super) fn export_dialog(rc: &AppRc, frame: Frame) {
     dlg.fit();
     dlg.centre();
 
-    // Liste neu füllen, `sel` auswählen
-    let refresh: Rc<dyn Fn(Option<usize>)> = {
-        let items = items.clone();
-        Rc::new(move |sel: Option<usize>| {
-            let v = items.borrow();
-            list.clear();
-            for p in v.iter() {
-                list.append(&display(p));
-            }
-            if let Some(s) = sel.filter(|&s| s < v.len()).or(if v.is_empty() { None } else { Some(0) }) {
-                list.set_selection(s as u32, true);
-                list.ensure_visible(s as i32);
-            }
-        })
+    // Schreibt, was noch fehlt, in die Liste. Bei vielen tausend dauert das; darum nur kurz am
+    // Stück, den Rest holt der Zeitgeber nach.
+    let fill = move |v: &[PathBuf]| {
+        let mut from = list.get_count() as usize;
+        if from >= v.len() {
+            return;
+        }
+        let start = Instant::now();
+        list.freeze();
+        while from < v.len() && start.elapsed() < Duration::from_millis(30) {
+            let to = (from + 50).min(v.len());
+            let names: Vec<String> = v[from..to].iter().map(|p| display(p)).collect();
+            list.append_items(&names.iter().map(String::as_str).collect::<Vec<_>>());
+            from = to;
+        }
+        list.thaw();
     };
-    refresh(Some(0));
-    // Neue Pfade anhängen (doppelte übergehen) und ansagen
-    let add: Rc<dyn Fn(Vec<PathBuf>)> = {
+    let select = move |i: usize| {
+        list.set_selection(i as u32, true);
+        list.ensure_visible(i as i32);
+    };
+    if !items.borrow().is_empty() {
+        fill(&items.borrow());
+        select(0);
+    }
+    // Gefundene Dateien anhängen (doppelte übergehen) und ansagen
+    let add_found: Rc<dyn Fn(Vec<PathBuf>)> = {
         let items = items.clone();
-        let refresh = refresh.clone();
-        Rc::new(move |paths: Vec<PathBuf>| {
-            let mut found = Vec::new();
-            for p in &paths {
-                super::player::collect_midi(p, &mut found, 0);
-            }
-            let (added, first) = {
+        Rc::new(move |found: Vec<PathBuf>| {
+            let (added, total) = {
                 let mut v = items.borrow_mut();
                 let first = v.len();
-                for p in found {
-                    if !v.contains(&p) {
-                        v.push(p);
-                    }
+                let mut known: std::collections::HashSet<PathBuf> = v.iter().cloned().collect();
+                v.extend(found.into_iter().filter(|p| known.insert(p.clone())));
+                fill(&v);
+                if (first as u32) < list.get_count() {
+                    select(first);
                 }
-                (v.len() - first, first)
+                (v.len() - first, v.len())
             };
-            refresh(Some(first));
-            let total = items.borrow().len();
             announce_in(&dlg, &match added {
                 0 => t("Keine neuen MIDI-Dateien gefunden.").to_string(),
                 1 => tf!("1 Datei hinzugefügt, {} in der Liste.", total),
@@ -210,6 +213,49 @@ pub(super) fn export_dialog(rc: &AppRc, frame: Frame) {
             });
         })
     };
+    // Gesucht wird im Hintergrund; was nicht gleich fertig ist, holt der Zeitgeber ab. Beim
+    // Schließen des Dialogs brechen die Suchen ab.
+    let searches: Rc<RefCell<VecDeque<scan::Search>>> = Rc::default();
+    let said = Rc::new(std::cell::Cell::new(Instant::now()));
+    let say_searching = {
+        let (searches, said) = (searches.clone(), said.clone());
+        move || {
+            said.set(Instant::now());
+            let n = searches.borrow().front().map_or(0, |s| s.count());
+            announce_in(&dlg, &tf!("Ordner wird durchsucht, bisher {} Dateien.", n));
+        }
+    };
+    let add: Rc<dyn Fn(Vec<PathBuf>)> = {
+        let (searches, add_found, say_searching) = (searches.clone(), add_found.clone(), say_searching.clone());
+        Rc::new(move |paths: Vec<PathBuf>| {
+            let s = super::player::search(&paths);
+            if searches.borrow().is_empty() {
+                if let Ok(f) = s.rx.recv_timeout(Duration::from_millis(200)) {
+                    add_found(f.files);
+                    return;
+                }
+            }
+            searches.borrow_mut().push_back(s);
+            say_searching();
+        })
+    };
+    let timer = Timer::new(&dlg);
+    {
+        let (items, searches, say_searching) = (items.clone(), searches.clone(), say_searching.clone());
+        timer.on_tick(move |_| {
+            fill(&items.borrow());
+            let done = searches.borrow().front().map(|s| s.rx.try_recv());
+            match done {
+                Some(Ok(f)) => {
+                    searches.borrow_mut().pop_front();
+                    add_found(f.files);
+                }
+                Some(Err(_)) if said.get().elapsed() > Duration::from_secs(10) => say_searching(),
+                _ => {}
+            }
+        });
+    }
+    timer.start(60, false);
     {
         let add = add.clone();
         let last_dir = last_dir.clone();
@@ -253,7 +299,6 @@ pub(super) fn export_dialog(rc: &AppRc, frame: Frame) {
     }
     let remove: Rc<dyn Fn()> = {
         let items = items.clone();
-        let refresh = refresh.clone();
         Rc::new(move || {
             let Some(i) = list.get_selection().map(|i| i as usize) else { return };
             let name = {
@@ -264,7 +309,11 @@ pub(super) fn export_dialog(rc: &AppRc, frame: Frame) {
                 v.remove(i).file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
             };
             let left = items.borrow().len();
-            refresh(Some(i.min(left.saturating_sub(1))));
+            list.delete(i as u32);
+            let shown = list.get_count() as usize;
+            if shown > 0 {
+                select(i.min(shown - 1));
+            }
             announce_in(&dlg, &tf!("{} entfernt, {} in der Liste.", name, left));
         })
     };
@@ -283,11 +332,11 @@ pub(super) fn export_dialog(rc: &AppRc, frame: Frame) {
         }
     });
     {
-        let items = items.clone();
-        let refresh = refresh.clone();
+        let (items, searches) = (items.clone(), searches.clone());
         b_clear.on_click(move |_| {
+            searches.borrow_mut().clear();
             items.borrow_mut().clear();
-            refresh(None);
+            list.clear();
             announce_in(&dlg, t("Liste geleert."));
         });
     }
@@ -302,6 +351,11 @@ pub(super) fn export_dialog(rc: &AppRc, frame: Frame) {
     {
         let items = items.clone();
         b_ok.on_click(move |_| {
+            // Erst exportieren, wenn alles Gefundene in der Liste steht
+            if !searches.borrow().is_empty() {
+                say_searching();
+                return;
+            }
             if items.borrow().is_empty() {
                 announce_in(&dlg, t("Die Liste ist leer. Bitte zuerst Dateien hinzufügen."));
                 b_add.set_focus();
@@ -323,6 +377,7 @@ pub(super) fn export_dialog(rc: &AppRc, frame: Frame) {
         list.set_focus();
     }
     let ok = dlg.show_modal() == ID_OK;
+    timer.stop();
     let new = ExportSettings {
         format: Format::ALL[format.get_selection().unwrap_or(0) as usize % Format::ALL.len()],
         sample_rate: RATES[rate.get_selection().unwrap_or(0) as usize % RATES.len()],
