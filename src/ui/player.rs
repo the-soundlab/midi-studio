@@ -791,6 +791,7 @@ impl App {
     /// Alles aus der Liste nehmen; auch laufende Suchen und das Lesen im Hintergrund enden
     fn empty_list(&mut self) {
         self.searches.clear();
+        self.later.clear();
         let _ = self.scanner.tx.send(scan::Job { paths: Vec::new(), all: true, report: false });
         self.index = None;
         self.entries.clear();
@@ -1047,13 +1048,13 @@ impl App {
         let s = search(paths);
         if self.searches.is_empty() {
             if let Ok(f) = s.rx.recv_timeout(Duration::from_millis(200)) {
-                self.add_found(f, play);
+                self.add_found(f, play, false);
                 return;
             }
         }
         self.searches.push_back((s, play));
-        self.search_said = Instant::now();
-        self.message(t("Ordner wird durchsucht … Escape bricht ab."), true);
+        self.search_next = Instant::now() + Duration::from_secs(5);
+        self.message_later(t("Ordner wird durchsucht … Escape bricht ab."));
     }
 
     fn search_tick(&mut self) {
@@ -1062,12 +1063,19 @@ impl App {
             // Nach langer Suche nicht unterbrechen, was inzwischen läuft
             let play = *play && !(s.is_long() && lock(&self.shared).is_playing());
             self.searches.pop_front();
-            self.add_found(f, play);
-        } else if self.search_said.elapsed() > Duration::from_secs(10) {
+            self.search_next = Instant::now() + Duration::from_secs(5);
+            self.add_found(f, play, true);
+        } else if Instant::now() >= self.search_next {
             let text = tf!("Ordner wird durchsucht, bisher {} Dateien.", s.count());
-            self.search_said = Instant::now();
-            self.message(&text, true);
+            self.search_next = Instant::now() + Duration::from_secs(10);
+            self.message_later(&text);
         }
+    }
+
+    /// Meldung zu einer Suche: sofort in der Statusleiste, angesagt im nächsten ruhigen Moment
+    fn message_later(&mut self, text: &str) {
+        self.message(text, false);
+        self.later.set(text.to_string());
     }
 
     /// Laufende Suchen abbrechen; `false`, wenn keine läuft
@@ -1076,15 +1084,23 @@ impl App {
             return false;
         }
         self.searches.clear();
+        self.later.clear();
         self.message(t("Suche im Ordner abgebrochen."), true);
         true
     }
 
     /// Gefundene Dateien in die Liste nehmen. Jeder Ordner und jedes ZIP-Archiv wird ein eigener
-    /// Knoten im Baum, einzelne Dateien stehen oben.
-    fn add_found(&mut self, f: scan::Found, play: bool) {
+    /// Knoten im Baum, einzelne Dateien stehen oben. `waited`: Die Suche dauerte so lange, dass sie
+    /// angekündigt wurde.
+    fn add_found(&mut self, f: scan::Found, play: bool, waited: bool) {
+        self.later.clear();
         if f.files.is_empty() {
-            self.message(t("Keine MIDI-Dateien gefunden."), true);
+            let text = t("Keine MIDI-Dateien gefunden.");
+            if waited {
+                self.message_later(text);
+            } else {
+                self.message(text, true);
+            }
             return;
         }
         for p in &f.roots {
@@ -1093,16 +1109,22 @@ impl App {
         let before = self.entries.len();
         let first = self.add_entries(f.files, &HashSet::new());
         let added = self.entries.len() - before;
+        let text = match added {
+            0 => t("Die Dateien sind bereits in der Wiedergabeliste.").to_string(),
+            1 => t("1 Datei hinzugefügt.").to_string(),
+            n => tf!("{} Dateien hinzugefügt.", n),
+        };
         match (play, first) {
-            (true, Some(i)) => self.play_entry(i, true),
-            _ => {
-                let text = match added {
-                    0 => t("Die Dateien sind bereits in der Wiedergabeliste.").to_string(),
-                    1 => t("1 Datei hinzugefügt.").to_string(),
-                    n => tf!("{} Dateien hinzugefügt.", n),
-                };
-                self.message(&text, true);
+            (true, Some(i)) => {
+                self.play_entry(i, !waited);
+                if waited {
+                    // Die Zahl der Dateien auch dann, wenn gleich die erste spielt
+                    let title = if self.loaded() == Some(i) { self.song_title() } else { String::new() };
+                    self.later.set(format!("{text} {title}").trim_end().to_string());
+                }
             }
+            _ if waited => self.message_later(&text),
+            _ => self.message(&text, true),
         }
     }
 
@@ -2233,6 +2255,9 @@ impl App {
 
     pub(super) fn player_tick(&mut self) {
         self.search_tick();
+        if let Some(text) = self.later.due() {
+            self.announce(&text);
+        }
         // Dauer der Dateien aus dem Hintergrund; je Takt nur so viele, dass das Fenster
         // bedienbar bleibt
         let start = Instant::now();

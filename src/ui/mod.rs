@@ -449,8 +449,10 @@ pub(super) struct App {
     pub index: Option<HashMap<u64, usize>>,
     /// Laufende Suchen in Ordnern; `true`: die erste gefundene Datei danach spielen
     pub searches: VecDeque<(scan::Search, bool)>,
-    /// Wann zuletzt angesagt wurde, wie weit die Suche ist
-    pub search_said: Instant,
+    /// Wann wieder angesagt wird, wie weit die Suche ist
+    pub search_next: Instant,
+    /// Ansage zur Suche, die noch auf einen ruhigen Moment wartet
+    pub later: a11y::Later,
     pub shown: (i64, i64),
     pub pos_max: i32,
     pub play_label: Option<bool>,
@@ -843,7 +845,8 @@ fn build(args: Vec<PathBuf>) {
         titles,
         index: None,
         searches: VecDeque::new(),
-        search_said: Instant::now(),
+        search_next: Instant::now(),
+        later: Default::default(),
         shown: (-1, -1),
         pos_max: 1,
         play_label: None,
