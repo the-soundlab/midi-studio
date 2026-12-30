@@ -1,6 +1,6 @@
 [package]
 name = "midistudio"
-version = "1.2.1"
+version = "1.2.2"
 edition = "2021"
 description = "Barrierefreier MIDI-Player und Instrument mit eigenem SoundFont-Synthesizer"
 license = "Apache-2.0"
